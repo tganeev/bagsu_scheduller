@@ -15,6 +15,7 @@ export interface Group {
   name: string;
   faculty: string;
   course: number;
+  studyForm?: string | null;
 }
 
 export interface Subject {
@@ -25,6 +26,8 @@ export interface Subject {
 export interface Room {
   id: string;
   number: string;
+  building?: string | null;
+  capacity?: number | null;
 }
 
 export interface TimeSlot {

@@ -50,6 +50,8 @@ public class RoomController {
         Room existing = roomRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Room not found"));
         existing.setNumber(room.getNumber());
+        existing.setBuilding(room.getBuilding());
+        existing.setCapacity(room.getCapacity());
         return roomRepository.save(existing);
     }
 

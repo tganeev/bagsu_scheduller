@@ -52,6 +52,7 @@ public class GroupController {
         existing.setName(group.getName());
         existing.setFaculty(group.getFaculty());
         existing.setCourse(group.getCourse());
+        existing.setStudyForm(group.getStudyForm());
         return groupRepository.save(existing);
     }
 

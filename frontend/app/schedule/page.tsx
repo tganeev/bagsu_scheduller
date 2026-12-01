@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { scheduleApi } from "@/lib/api";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
+import { useAuthUser } from "@/lib/authStorage";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
 import ScheduleGrid from "@/components/schedule/ScheduleGrid";
 
 export default function SchedulePage() {
+  const user = useAuthUser();
   const [groupId, setGroupId] = useState("");
   const currentWeek = useCurrentWeek();
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
@@ -74,6 +76,15 @@ export default function SchedulePage() {
                 →
               </button>
             </div>
+
+            {user?.role === "ADMIN" ? (
+              <Link
+                href="/admin/schedule-builder"
+                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Конструктор расписания
+              </Link>
+            ) : null}
 
             <Link
               href="/"

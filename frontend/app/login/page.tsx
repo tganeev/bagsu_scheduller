@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { setAuthSession } from "@/lib/authStorage";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,12 +30,12 @@ export default function LoginPage() {
       }
 
       const data = await res.json();
-      
-      // Сохраняем токен
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify({ name: data.name, email: data.email, role: data.role }));
+      setAuthSession({
+        token: data.token,
+        user: { name: data.name, email: data.email, role: data.role },
+      });
 
-      router.push(data.role === "ADMIN" ? "/admin/schedule-builder" : "/");
+      router.push(data.role === "ADMIN" ? "/admin" : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось войти");
     } finally {

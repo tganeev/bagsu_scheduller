@@ -1,0 +1,76 @@
+import { fetchApi } from "@/lib/api";
+import type {
+  CurriculumItem,
+  CurriculumPayload,
+  CurriculumResponse,
+  DashboardStats,
+  WorkloadItem,
+} from "@/types/admin";
+import type { Group, Room, Subject, Teacher, TimeSlot } from "@/types/schedule";
+
+export type TeacherPayload = Omit<Teacher, "id">;
+export type GroupPayload = Omit<Group, "id">;
+export type SubjectPayload = Omit<Subject, "id">;
+export type RoomPayload = Omit<Room, "id">;
+export type TimeSlotPayload = Omit<TimeSlot, "id">;
+
+export const adminApi = {
+  getDashboard: () => fetchApi<DashboardStats>("/admin/dashboard-stats"),
+  getWorkload: () => fetchApi<WorkloadItem[]>("/admin/workload"),
+  getCurriculum: (groupId: string) =>
+    fetchApi<CurriculumResponse>(`/admin/curriculum/${groupId}`),
+  createCurriculum: (payload: CurriculumPayload) =>
+    fetchApi<CurriculumItem>("/admin/curriculum", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateCurriculum: (id: string, payload: CurriculumPayload) =>
+    fetchApi<CurriculumItem>(`/admin/curriculum/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteCurriculum: (id: string) =>
+    fetchApi<void>(`/admin/curriculum/${id}`, { method: "DELETE" }),
+  generateMockData: () =>
+    fetchApi<{ message: string }>("/admin/generate-mock-data", { method: "POST" }),
+
+  getTeachers: () => fetchApi<Teacher[]>("/teachers"),
+  createTeacher: (payload: TeacherPayload) =>
+    fetchApi<Teacher>("/teachers", { method: "POST", body: JSON.stringify(payload) }),
+  updateTeacher: (id: string, payload: TeacherPayload) =>
+    fetchApi<Teacher>(`/teachers/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteTeacher: (id: string) =>
+    fetchApi<void>(`/teachers/${id}`, { method: "DELETE" }),
+
+  getGroups: () => fetchApi<Group[]>("/groups"),
+  createGroup: (payload: GroupPayload) =>
+    fetchApi<Group>("/groups", { method: "POST", body: JSON.stringify(payload) }),
+  updateGroup: (id: string, payload: GroupPayload) =>
+    fetchApi<Group>(`/groups/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteGroup: (id: string) =>
+    fetchApi<void>(`/groups/${id}`, { method: "DELETE" }),
+
+  getSubjects: () => fetchApi<Subject[]>("/subjects"),
+  createSubject: (payload: SubjectPayload) =>
+    fetchApi<Subject>("/subjects", { method: "POST", body: JSON.stringify(payload) }),
+  updateSubject: (id: string, payload: SubjectPayload) =>
+    fetchApi<Subject>(`/subjects/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteSubject: (id: string) =>
+    fetchApi<void>(`/subjects/${id}`, { method: "DELETE" }),
+
+  getRooms: () => fetchApi<Room[]>("/rooms"),
+  createRoom: (payload: RoomPayload) =>
+    fetchApi<Room>("/rooms", { method: "POST", body: JSON.stringify(payload) }),
+  updateRoom: (id: string, payload: RoomPayload) =>
+    fetchApi<Room>(`/rooms/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteRoom: (id: string) =>
+    fetchApi<void>(`/rooms/${id}`, { method: "DELETE" }),
+
+  getTimeSlots: () => fetchApi<TimeSlot[]>("/time-slots"),
+  createTimeSlot: (payload: TimeSlotPayload) =>
+    fetchApi<TimeSlot>("/time-slots", { method: "POST", body: JSON.stringify(payload) }),
+  updateTimeSlot: (id: string, payload: TimeSlotPayload) =>
+    fetchApi<TimeSlot>(`/time-slots/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteTimeSlot: (id: string) =>
+    fetchApi<void>(`/time-slots/${id}`, { method: "DELETE" }),
+};

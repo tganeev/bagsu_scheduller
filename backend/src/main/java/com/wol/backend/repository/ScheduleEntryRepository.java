@@ -1,5 +1,6 @@
 package com.wol.backend.repository;
 
+import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.ScheduleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,4 +20,12 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
             LocalDate start, LocalDate end, UUID groupId, ScheduleStatus status);
 
     List<ScheduleEntry> findByDateAndTimeSlotId(LocalDate date, UUID timeSlotId);
+
+    List<ScheduleEntry> findByDateBetween(LocalDate start, LocalDate end);
+
+    List<ScheduleEntry> findByGroupIdAndSubjectId(UUID groupId, UUID subjectId);
+
+    boolean existsByDateBetweenAndGroupId(LocalDate start, LocalDate end, UUID groupId);
+
+    boolean existsByDateBetweenAndLessonType(LocalDate start, LocalDate end, LessonType lessonType);
 }

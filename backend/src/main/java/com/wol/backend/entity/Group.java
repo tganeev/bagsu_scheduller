@@ -19,6 +19,7 @@ public class Group {
     private String name;
     private String faculty;
     private Integer course;
+    private String studyForm;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -28,4 +29,6 @@ public class Group {
     public void setFaculty(String faculty) { this.faculty = faculty; }
     public Integer getCourse() { return course; }
     public void setCourse(Integer course) { this.course = course; }
+    public String getStudyForm() { return studyForm; }
+    public void setStudyForm(String studyForm) { this.studyForm = studyForm; }
 }

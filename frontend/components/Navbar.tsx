@@ -1,55 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-type StoredUser = {
-  name: string;
-  role: string;
-  email?: string;
-};
+import { clearAuthSession, useAuthUser } from "@/lib/authStorage";
 
 export default function Navbar() {
   const router = useRouter();
-  const [user, setUser] = useState<StoredUser | null>(null);
-
-  useEffect(() => {
-    const checkUser = () => {
-      const storedUser = localStorage.getItem("user");
-      if (storedUser) {
-        try {
-          setUser(JSON.parse(storedUser) as StoredUser);
-        } catch {
-          setUser(null);
-        }
-      } else {
-        setUser(null);
-      }
-    };
-
-    checkUser();
-    const interval = setInterval(checkUser, 500);
-
-    return () => clearInterval(interval);
-  }, []);
+  const user = useAuthUser();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
+    clearAuthSession();
     router.push("/");
   };
 
   if (user) {
     return (
       <nav className="flex items-center gap-3">
-        <span className="text-sm font-medium text-gray-700">
-          Hi, {user.name} ({user.role})
-        </span>
+        <Link
+          href={user.role === "ADMIN" ? "/admin" : "/"}
+          className="text-sm font-medium text-blue-700 hover:underline"
+        >
+          {user.email || user.name}
+        </Link>
         <button
           onClick={handleLogout}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
         >
           Log out
         </button>
@@ -61,13 +36,13 @@ export default function Navbar() {
     <nav className="flex items-center gap-3">
       <Link
         href="/login"
-        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+        className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
       >
         Log in
       </Link>
       <Link
         href="/register"
-        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors"
+        className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
       >
         Sign up
       </Link>

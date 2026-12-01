@@ -1,5 +1,6 @@
 package com.wol.backend.config;
 
+import com.wol.backend.entity.CurriculumEntry;
 import com.wol.backend.entity.Group;
 import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.Room;
@@ -10,6 +11,7 @@ import com.wol.backend.entity.Teacher;
 import com.wol.backend.entity.TimeSlot;
 import com.wol.backend.entity.User;
 import com.wol.backend.entity.UserRole;
+import com.wol.backend.repository.CurriculumRepository;
 import com.wol.backend.repository.GroupRepository;
 import com.wol.backend.repository.RoomRepository;
 import com.wol.backend.repository.ScheduleEntryRepository;
@@ -38,6 +40,7 @@ public class DataSeeder implements ApplicationRunner {
     private final RoomRepository roomRepository;
     private final TimeSlotRepository timeSlotRepository;
     private final ScheduleEntryRepository scheduleEntryRepository;
+    private final CurriculumRepository curriculumRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
 
@@ -48,6 +51,7 @@ public class DataSeeder implements ApplicationRunner {
                       RoomRepository roomRepository,
                       TimeSlotRepository timeSlotRepository,
                       ScheduleEntryRepository scheduleEntryRepository,
+                      CurriculumRepository curriculumRepository,
                       PasswordEncoder passwordEncoder,
                       JdbcTemplate jdbcTemplate) {
         this.userRepository = userRepository;
@@ -57,15 +61,21 @@ public class DataSeeder implements ApplicationRunner {
         this.roomRepository = roomRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.scheduleEntryRepository = scheduleEntryRepository;
+        this.curriculumRepository = curriculumRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        generateMockData();
+    }
+
+    public synchronized void generateMockData() {
         dropLegacyRoleConstraint();
         seedAdmin();
         seedDirectories();
+        seedCurriculum();
         seedSchedule();
     }
 
@@ -136,13 +146,66 @@ public class DataSeeder implements ApplicationRunner {
                     timeSlot(4, LocalTime.of(14, 10), LocalTime.of(15, 40))
             ));
         }
+
+        if (subjectRepository.findByName("Физическая культура").isEmpty()) {
+            subjectRepository.save(subject("Физическая культура"));
+        }
+        if (teacherRepository.findByLastNameAndFirstName("Сидоров", "Алексей").isEmpty()) {
+            teacherRepository.save(teacher("Сидоров", "Алексей", "Петрович", "Кафедра физической культуры"));
+        }
+        backfillDirectoryFields();
     }
 
-    private void seedSchedule() {
-        if (scheduleEntryRepository.count() > 0) {
+    private void backfillDirectoryFields() {
+        List<Group> groups = groupRepository.findAll();
+        for (Group group : groups) {
+            if (group.getStudyForm() == null || group.getStudyForm().isBlank()) {
+                group.setStudyForm("Очная");
+            }
+        }
+        groupRepository.saveAll(groups);
+
+        List<Room> rooms = roomRepository.findAll();
+        for (Room room : rooms) {
+            if (room.getBuilding() == null || room.getBuilding().isBlank()) {
+                room.setBuilding("Главный корпус");
+            }
+            if (room.getCapacity() == null) {
+                room.setCapacity(30);
+            }
+        }
+        roomRepository.saveAll(rooms);
+    }
+
+    private void seedCurriculum() {
+        if (curriculumRepository.count() > 0) {
             return;
         }
 
+        Group group = groupRepository.findByName("ОБ-11-3").orElse(null);
+        if (group == null) {
+            return;
+        }
+
+        addCurriculum(group, "Математика", 72, 36, 36);
+        addCurriculum(group, "История России", 36, 18, 18);
+        addCurriculum(group, "Экономическая теория", 72, 36, 36);
+        addCurriculum(group, "Физическая культура", 36, 0, 36);
+    }
+
+    private void addCurriculum(Group group, String subjectName, int total, int lecture, int practice) {
+        subjectRepository.findByName(subjectName).ifPresent(subject -> {
+            CurriculumEntry entry = new CurriculumEntry();
+            entry.setGroup(group);
+            entry.setSubject(subject);
+            entry.setTotalHours(total);
+            entry.setLectureHours(lecture);
+            entry.setPracticeHours(practice);
+            curriculumRepository.save(entry);
+        });
+    }
+
+    private void seedSchedule() {
         Group group = groupRepository.findByName("ОБ-11-3").orElse(null);
         Subject math = subjectRepository.findByName("Математика").orElse(null);
         Subject history = subjectRepository.findByName("История России").orElse(null);
@@ -160,20 +223,45 @@ public class DataSeeder implements ApplicationRunner {
         TimeSlot second = timeSlotRepository.findByPairNumber(2).orElse(null);
         TimeSlot third = timeSlotRepository.findByPairNumber(3).orElse(null);
 
+        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
+
+        if (scheduleEntryRepository.count() == 0 && group != null && first != null && second != null && third != null) {
+            List<ScheduleEntry> entries = java.util.stream.Stream.of(
+                    entry(monday, first, group, math, kondratev, room415, LessonType.PRACTICE),
+                    entry(monday, second, group, history, iskhakova, room209, LessonType.LECTURE),
+                    entry(monday.plusDays(1), second, group, economics, zhilina, room406, LessonType.LECTURE),
+                    entry(monday.plusDays(2), third, group, english, krivoshina, room404, LessonType.PRACTICE)
+            ).filter(java.util.Objects::nonNull).toList();
+
+            scheduleEntryRepository.saveAll(entries);
+        }
+
+        ensureExtraSchedule(monday, group, economics, history, iskhakova, zhilina, room406, room209, first, second, third);
+    }
+
+    private void ensureExtraSchedule(LocalDate monday, Group group, Subject economics, Subject history,
+                                     Teacher iskhakova, Teacher zhilina, Room room406, Room room209,
+                                     TimeSlot first, TimeSlot second, TimeSlot third) {
         if (group == null || first == null || second == null || third == null) {
             return;
         }
 
-        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
+        LocalDate saturday = monday.plusDays(5);
+        if (!scheduleEntryRepository.existsByDateBetweenAndLessonType(monday, saturday, LessonType.LAB)) {
+            ScheduleEntry lab = entry(monday.plusDays(4), first, group, economics, zhilina, room406, LessonType.LAB);
+            if (lab != null) {
+                scheduleEntryRepository.save(lab);
+            }
+        }
 
-        List<ScheduleEntry> entries = java.util.stream.Stream.of(
-                entry(monday, first, group, math, kondratev, room415, LessonType.PRACTICE),
-                entry(monday, second, group, history, iskhakova, room209, LessonType.LECTURE),
-                entry(monday.plusDays(1), second, group, economics, zhilina, room406, LessonType.LECTURE),
-                entry(monday.plusDays(2), third, group, english, krivoshina, room404, LessonType.PRACTICE)
-        ).filter(java.util.Objects::nonNull).toList();
-
-        scheduleEntryRepository.saveAll(entries);
+        Group secondGroup = groupRepository.findByName("ОЮБ-11-1").orElse(null);
+        if (secondGroup != null && !scheduleEntryRepository.existsByDateBetweenAndGroupId(monday, saturday, secondGroup.getId())) {
+            List<ScheduleEntry> entries = java.util.stream.Stream.of(
+                    entry(monday.plusDays(1), third, secondGroup, history, iskhakova, room209, LessonType.LECTURE),
+                    entry(monday.plusDays(2), first, secondGroup, economics, zhilina, room406, LessonType.PRACTICE)
+            ).filter(java.util.Objects::nonNull).toList();
+            scheduleEntryRepository.saveAll(entries);
+        }
     }
 
     private Teacher teacher(String lastName, String firstName, String middleName, String department) {

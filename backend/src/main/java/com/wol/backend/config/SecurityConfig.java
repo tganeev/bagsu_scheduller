@@ -46,19 +46,23 @@ public class SecurityConfig {
                                 "/api/groups/**",
                                 "/api/teachers/**",
                                 "/api/subjects/**",
-                                "/api/rooms/**").hasRole("ADMIN")
+                                "/api/rooms/**",
+                                "/api/time-slots/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/schedule/**",
                                 "/api/groups/**",
                                 "/api/teachers/**",
                                 "/api/subjects/**",
-                                "/api/rooms/**").hasRole("ADMIN")
+                                "/api/rooms/**",
+                                "/api/time-slots/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/schedule/**",
                                 "/api/groups/**",
                                 "/api/teachers/**",
                                 "/api/subjects/**",
-                                "/api/rooms/**").hasRole("ADMIN")
+                                "/api/rooms/**",
+                                "/api/time-slots/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

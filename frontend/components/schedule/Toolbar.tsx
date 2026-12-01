@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Group } from "@/types/schedule";
+import { clearAuthSession } from "@/lib/authStorage";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
 
 interface Props {
@@ -29,8 +30,7 @@ export default function Toolbar({
   const router = useRouter();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearAuthSession();
     router.push("/login");
   };
 

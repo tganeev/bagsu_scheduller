@@ -17,9 +17,15 @@ public class Room {
     private UUID id;
 
     private String number;
+    private String building;
+    private Integer capacity;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getNumber() { return number; }
     public void setNumber(String number) { this.number = number; }
+    public String getBuilding() { return building; }
+    public void setBuilding(String building) { this.building = building; }
+    public Integer getCapacity() { return capacity; }
+    public void setCapacity(Integer capacity) { this.capacity = capacity; }
 }
