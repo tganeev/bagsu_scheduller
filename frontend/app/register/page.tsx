@@ -1,12 +1,6 @@
 import { Suspense } from "react";
-import dynamic from "next/dynamic"; // <-- Добавляем импорт
 import CalendarSection from "@/components/calendar/CalendarSection";
-
-// Загружаем Navbar ТОЛЬКО на клиенте, чтобы избежать конфликта гидратации
-const Navbar = dynamic(() => import("@/components/Navbar"), { 
-  ssr: false,
-  loading: () => <div className="h-10 w-48 animate-pulse bg-gray-200 rounded-md"></div>
-});
+import ClientNavbar from "@/components/ClientNavbar";
 
 export default function HomePage() {
   return (
@@ -19,7 +13,7 @@ export default function HomePage() {
           </p>
         </div>
         
-        <Navbar />
+        <ClientNavbar />
       </header>
 
       <section className="max-w-6xl mx-auto bg-white rounded-lg shadow p-4">

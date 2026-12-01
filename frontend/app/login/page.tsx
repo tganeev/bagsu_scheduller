@@ -34,10 +34,9 @@ export default function LoginPage() {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify({ name: data.name, email: data.email, role: data.role }));
 
-      // Перенаправляем на главную
-      window.location.href = "/";
-    } catch (err: any) {
-      setError(err.message);
+      router.push(data.role === "ADMIN" ? "/admin/schedule-builder" : "/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось войти");
     } finally {
       setLoading(false);
     }
@@ -56,10 +55,13 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Логин или email
+            </label>
             <input
-              type="email"
+              type="text"
               required
+              placeholder="admin"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500"
@@ -87,7 +89,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-4 text-center text-sm text-gray-600">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/register" className="text-blue-600 hover:underline">
             Sign up
           </Link>

@@ -1,0 +1,111 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Group } from "@/types/schedule";
+import { formatWeekRange, shiftWeek } from "@/lib/date";
+
+interface Props {
+  groups: Group[];
+  groupId: string;
+  onGroupChange: (groupId: string) => void;
+  weekStart: string;
+  onWeekChange: (weekStart: string) => void;
+  onAdd: () => void;
+  onPublish: () => void;
+  publishing: boolean;
+}
+
+export default function Toolbar({
+  groups,
+  groupId,
+  onGroupChange,
+  weekStart,
+  onWeekChange,
+  onAdd,
+  onPublish,
+  publishing,
+}: Props) {
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    router.push("/login");
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          Группа
+          <select
+            value={groupId}
+            onChange={(event) => onGroupChange(event.target.value)}
+            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+          >
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 p-1">
+          <button
+            type="button"
+            onClick={() => onWeekChange(shiftWeek(weekStart, -7))}
+            className="rounded px-2 py-1 text-sm text-gray-700 hover:bg-white"
+            aria-label="Предыдущая неделя"
+          >
+            ←
+          </button>
+          <span className="min-w-[170px] px-2 text-center text-sm font-medium text-gray-800">
+            {formatWeekRange(weekStart)}
+          </span>
+          <button
+            type="button"
+            onClick={() => onWeekChange(shiftWeek(weekStart, 7))}
+            className="rounded px-2 py-1 text-sm text-gray-700 hover:bg-white"
+            aria-label="Следующая неделя"
+          >
+            →
+          </button>
+        </div>
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Link
+            href="/schedule"
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            Публичное расписание
+          </Link>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            disabled={!groupId}
+          >
+            Добавить пару
+          </button>
+          <button
+            type="button"
+            onClick={onPublish}
+            disabled={publishing || !groupId}
+            className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+          >
+            {publishing ? "Публикация…" : "Опубликовать"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            Выйти
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

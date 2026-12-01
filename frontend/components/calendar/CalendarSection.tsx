@@ -13,18 +13,18 @@ export default function CalendarSection() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const loadSlots = async () => {
+      try {
+        const data = await fetchApi<Slot[]>("/slots");
+        setSlots(data);
+      } catch (err) {
+        console.error("Failed to load slots:", err);
+        setError("Failed to load slots. Check if backend is running.");
+      }
+    };
+
     loadSlots();
   }, []);
-
-  const loadSlots = async () => {
-    try {
-      const data = await fetchApi("/slots");
-      setSlots(data);
-    } catch (err: any) {
-      console.error("Failed to load slots:", err);
-      setError("Failed to load slots. Check if backend is running.");
-    }
-  };
 
   const handleAddSlot = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +53,7 @@ export default function CalendarSection() {
     };
 
     try {
-      const newSlot = await fetchApi("/slots", {
+      const newSlot = await fetchApi<Slot>("/slots", {
         method: "POST",
         body: JSON.stringify(slotData),
       });
@@ -62,8 +62,8 @@ export default function CalendarSection() {
       setNewSlotTime("");
       setNewSlotTitle("");
       setIsFormOpen(false);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create slot");
     }
   };
 

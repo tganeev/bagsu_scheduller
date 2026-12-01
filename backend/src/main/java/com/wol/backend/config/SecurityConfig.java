@@ -3,6 +3,7 @@ package com.wol.backend.config;
 import com.wol.backend.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -30,7 +31,34 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**", "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/schedule/**",
+                                "/api/groups/**",
+                                "/api/teachers/**",
+                                "/api/subjects/**",
+                                "/api/rooms/**",
+                                "/api/time-slots/**",
+                                "/api/slots/**").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/schedule/**",
+                                "/api/groups/**",
+                                "/api/teachers/**",
+                                "/api/subjects/**",
+                                "/api/rooms/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/schedule/**",
+                                "/api/groups/**",
+                                "/api/teachers/**",
+                                "/api/subjects/**",
+                                "/api/rooms/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/schedule/**",
+                                "/api/groups/**",
+                                "/api/teachers/**",
+                                "/api/subjects/**",
+                                "/api/rooms/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

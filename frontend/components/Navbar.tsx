@@ -2,23 +2,25 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+type StoredUser = {
+  name: string;
+  role: string;
+  email?: string;
+};
 
 export default function Navbar() {
-  // Состояние для пользователя
-  const [user, setUser] = useState<any>(null);
-  // Флаг, чтобы понять, что мы в браузере
-  const [isClient, setIsClient] = useState(false);
+  const router = useRouter();
+  const [user, setUser] = useState<StoredUser | null>(null);
 
   useEffect(() => {
-    setIsClient(true);
-
-    // Функция чтения пользователя
     const checkUser = () => {
       const storedUser = localStorage.getItem("user");
       if (storedUser) {
         try {
-          setUser(JSON.parse(storedUser));
-        } catch (e) {
+          setUser(JSON.parse(storedUser) as StoredUser);
+        } catch {
           setUser(null);
         }
       } else {
@@ -26,11 +28,7 @@ export default function Navbar() {
       }
     };
 
-    // Вызываем сразу
     checkUser();
-
-    // И запускаем интервал, который будет проверять localStorage каждые 500мс
-    // (Это заставит React перерисовать компонент, когда данные появятся)
     const interval = setInterval(checkUser, 500);
 
     return () => clearInterval(interval);
@@ -40,13 +38,9 @@ export default function Navbar() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
-    window.location.href = "/";
+    router.push("/");
   };
 
-  // Пока не загрузились на клиенте - ничего не рендерим
-  if (!isClient) return <div className="h-10 w-48"></div>;
-
-  // Если пользователь есть - показываем имя и выход
   if (user) {
     return (
       <nav className="flex items-center gap-3">
@@ -63,7 +57,6 @@ export default function Navbar() {
     );
   }
 
-  // Если пользователя нет - кнопки входа
   return (
     <nav className="flex items-center gap-3">
       <Link
