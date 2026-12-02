@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -24,9 +24,10 @@ import type {
   ScheduleEntryPayload,
   TimeSlot,
 } from "@/types/schedule";
-import Toolbar from "@/components/schedule/Toolbar";
+import Toolbar, { type ScheduleViewMode } from "@/components/schedule/Toolbar";
 import Palette from "@/components/schedule/Palette";
 import ScheduleGrid from "@/components/schedule/ScheduleGrid";
+import MasterScheduleGrid from "@/components/schedule/MasterScheduleGrid";
 import EntryModal, { type EntryModalState } from "@/components/schedule/EntryModal";
 import ToastContainer from "@/components/ui/ToastContainer";
 
@@ -46,6 +47,8 @@ export default function ScheduleBuilderPage() {
   const pushToast = useToastStore((state) => state.push);
 
   const [groupId, setGroupId] = useState("");
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>("group");
+  const [faculty, setFaculty] = useState("");
   const currentWeek = useCurrentWeek();
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
   const weekStart = weekOverride ?? currentWeek;
@@ -64,30 +67,46 @@ export default function ScheduleBuilderPage() {
   const roomsQuery = useQuery({ queryKey: ["rooms"], queryFn: scheduleApi.getRooms });
   const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: scheduleApi.getTimeSlots });
 
-  const groups = groupsQuery.data ?? [];
+  const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const subjects = subjectsQuery.data ?? [];
   const teachers = teachersQuery.data ?? [];
   const rooms = roomsQuery.data ?? [];
   const timeSlots = timeSlotsQuery.data ?? [];
   const activeGroupId = groupId || groups[0]?.id || "";
+  const faculties = useMemo(
+    () => Array.from(new Set(groups.map((group) => group.faculty))).sort((a, b) => a.localeCompare(b, "ru")),
+    [groups]
+  );
+  const activeFaculty = faculty || faculties[0] || "";
+  const masterGroups = useMemo(
+    () => groups.filter((group) => group.faculty === activeFaculty),
+    [groups, activeFaculty]
+  );
 
   const weekKey = ["schedule", activeGroupId, weekStart] as const;
+  const masterKey = ["schedule-master", activeFaculty, weekStart] as const;
 
   const weekQuery = useQuery({
     queryKey: weekKey,
     queryFn: () => scheduleApi.getWeek(activeGroupId, weekStart),
-    enabled: Boolean(activeGroupId && weekStart),
+    enabled: Boolean(viewMode === "group" && activeGroupId && weekStart),
+  });
+
+  const masterQuery = useQuery({
+    queryKey: masterKey,
+    queryFn: () => scheduleApi.getMasterView(activeFaculty, weekStart),
+    enabled: Boolean(viewMode === "master" && activeFaculty && weekStart),
   });
 
   useEffect(() => {
+    if (viewMode !== "group") return;
     setEntries([]);
-  }, [activeGroupId, weekStart, setEntries]);
+  }, [activeGroupId, weekStart, setEntries, viewMode]);
 
   useEffect(() => {
-    if (weekQuery.data) {
-      setEntries(weekQuery.data);
-    }
-  }, [weekQuery.data, setEntries]);
+    if (viewMode !== "group" || !weekQuery.data) return;
+    setEntries(weekQuery.data);
+  }, [weekQuery.data, setEntries, viewMode]);
 
   const flashCell = (date: string, timeSlotId: string) => {
     setConflictKey(`${date}-${timeSlotId}`);
@@ -181,10 +200,14 @@ export default function ScheduleBuilderPage() {
   });
 
   const publishMutation = useMutation({
-    mutationFn: () => scheduleApi.publish(weekStart, activeGroupId),
+    mutationFn: () =>
+      viewMode === "master"
+        ? scheduleApi.publish(weekStart, undefined, activeFaculty)
+        : scheduleApi.publish(weekStart, activeGroupId),
     onSuccess: (result) => {
       pushToast(result.message, "success");
       queryClient.invalidateQueries({ queryKey: weekKey });
+      queryClient.invalidateQueries({ queryKey: masterKey });
     },
     onError: (error) => {
       pushToast(
@@ -201,6 +224,7 @@ export default function ScheduleBuilderPage() {
   );
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (viewMode !== "group") return;
     const data = event.active.data.current as DragData | undefined;
     setActiveDrag(data ?? null);
   };
@@ -209,6 +233,7 @@ export default function ScheduleBuilderPage() {
     const activeData = event.active.data.current as DragData | undefined;
     const overData = event.over?.data.current as DragData | undefined;
     setActiveDrag(null);
+    if (viewMode !== "group") return;
 
     if (!activeData || !overData || overData.type !== "cell") return;
 
@@ -305,6 +330,11 @@ export default function ScheduleBuilderPage() {
           groups={groups}
           groupId={activeGroupId}
           onGroupChange={setGroupId}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          faculty={activeFaculty}
+          faculties={faculties}
+          onFacultyChange={setFaculty}
           weekStart={weekStart}
           onWeekChange={setWeekOverride}
           onAdd={() => openAddModal()}
@@ -312,57 +342,79 @@ export default function ScheduleBuilderPage() {
           publishing={publishMutation.isPending}
         />
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={collisionDetection}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={() => setActiveDrag(null)}
-        >
-          <div className="flex flex-col gap-4 lg:flex-row">
-            <Palette subjects={subjects} teachers={teachers} />
+        {viewMode === "group" ? (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={collisionDetection}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setActiveDrag(null)}
+          >
+            <div className="flex flex-col gap-4 lg:flex-row">
+              <Palette subjects={subjects} teachers={teachers} />
 
-            <div className="min-w-0 flex-1">
-              {!activeGroupId || !weekStart || weekQuery.isPending ? (
-                <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-                  Загрузка расписания…
-                </div>
-              ) : weekQuery.isError ? (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-                  Не удалось загрузить расписание:{" "}
-                  {weekQuery.error instanceof Error ? weekQuery.error.message : "ошибка"}
-                </div>
-              ) : (
-                <ScheduleGrid
-                  weekStart={weekStart}
-                  timeSlots={timeSlots}
-                  entries={entries}
-                  editable
-                  conflictKey={conflictKey}
-                  onAdd={openAddModal}
-                  onEdit={handleEdit}
-                  onDelete={(entry) => deleteMutation.mutate(entry.id)}
-                />
-              )}
+              <div className="min-w-0 flex-1">
+                {!activeGroupId || !weekStart || weekQuery.isPending ? (
+                  <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                    Загрузка расписания…
+                  </div>
+                ) : weekQuery.isError ? (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+                    Не удалось загрузить расписание:{" "}
+                    {weekQuery.error instanceof Error ? weekQuery.error.message : "ошибка"}
+                  </div>
+                ) : (
+                  <ScheduleGrid
+                    weekStart={weekStart}
+                    timeSlots={timeSlots}
+                    entries={entries}
+                    editable
+                    conflictKey={conflictKey}
+                    onAdd={openAddModal}
+                    onEdit={handleEdit}
+                    onDelete={(entry) => deleteMutation.mutate(entry.id)}
+                  />
+                )}
+              </div>
             </div>
-          </div>
 
-          <DragOverlay dropAnimation={null}>
-            {activeEntry ? (
-              <div className="w-56 rounded-md border border-gray-300 bg-white p-2 text-sm shadow-lg">
-                <div className="font-semibold text-gray-900">{activeEntry.subject.name}</div>
-                <div className="text-xs text-gray-500">
-                  {activeEntry.teacher.lastName} · ауд. {activeEntry.room.number}
+            <DragOverlay dropAnimation={null}>
+              {activeEntry ? (
+                <div className="w-56 rounded-md border border-gray-300 bg-white p-2 text-sm shadow-lg">
+                  <div className="font-semibold text-gray-900">{activeEntry.subject.name}</div>
+                  <div className="text-xs text-gray-500">
+                    {activeEntry.teacher.lastName} · ауд. {activeEntry.room.number}
+                  </div>
                 </div>
+              ) : activeSubject || activeTeacher ? (
+                <div className="rounded-md border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 shadow-lg">
+                  {activeSubject?.name ??
+                    `${activeTeacher?.lastName ?? ""} ${activeTeacher?.firstName ?? ""}`}
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          <div className="min-w-0">
+            {!activeFaculty || !weekStart || masterQuery.isPending ? (
+              <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                Загрузка расписания потока…
               </div>
-            ) : activeSubject || activeTeacher ? (
-              <div className="rounded-md border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 shadow-lg">
-                {activeSubject?.name ??
-                  `${activeTeacher?.lastName ?? ""} ${activeTeacher?.firstName ?? ""}`}
+            ) : masterQuery.isError ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+                Не удалось загрузить расписание потока:{" "}
+                {masterQuery.error instanceof Error ? masterQuery.error.message : "ошибка"}
               </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
+            ) : (
+              <MasterScheduleGrid
+                weekStart={weekStart}
+                timeSlots={timeSlots}
+                groups={masterGroups}
+                entries={masterQuery.data ?? []}
+              />
+            )}
+          </div>
+        )}
       </div>
 
       <EntryModal

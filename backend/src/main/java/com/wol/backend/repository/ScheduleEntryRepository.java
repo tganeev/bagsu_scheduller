@@ -4,6 +4,8 @@ import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.ScheduleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +28,28 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
     List<ScheduleEntry> findByGroupIdAndSubjectId(UUID groupId, UUID subjectId);
 
     boolean existsByDateBetweenAndGroupId(LocalDate start, LocalDate end, UUID groupId);
+
+    @Query("SELECT e FROM ScheduleEntry e " +
+            "JOIN FETCH e.timeSlot JOIN FETCH e.group JOIN FETCH e.subject " +
+            "JOIN FETCH e.teacher JOIN FETCH e.room " +
+            "WHERE e.date BETWEEN :start AND :end AND e.group.id IN :groupIds " +
+            "AND (:status IS NULL OR e.status = :status) " +
+            "ORDER BY e.date ASC, e.timeSlot.pairNumber ASC")
+    List<ScheduleEntry> findMasterView(@Param("groupIds") List<UUID> groupIds,
+                                       @Param("start") LocalDate start,
+                                       @Param("end") LocalDate end,
+                                       @Param("status") ScheduleStatus status);
+
+    @Query("SELECT e FROM ScheduleEntry e " +
+            "JOIN FETCH e.timeSlot JOIN FETCH e.group JOIN FETCH e.subject " +
+            "JOIN FETCH e.teacher JOIN FETCH e.room " +
+            "WHERE e.date BETWEEN :start AND :end AND e.group.faculty = :faculty " +
+            "AND (:status IS NULL OR e.status = :status) " +
+            "ORDER BY e.date ASC, e.timeSlot.pairNumber ASC")
+    List<ScheduleEntry> findMasterViewByFaculty(@Param("faculty") String faculty,
+                                                @Param("start") LocalDate start,
+                                                @Param("end") LocalDate end,
+                                                @Param("status") ScheduleStatus status);
 
     boolean existsByDateBetweenAndLessonType(LocalDate start, LocalDate end, LessonType lessonType);
 }

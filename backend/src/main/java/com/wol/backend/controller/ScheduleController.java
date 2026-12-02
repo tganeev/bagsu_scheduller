@@ -65,8 +65,17 @@ public class ScheduleController {
         return scheduleService.checkConflict(request);
     }
 
+    @GetMapping("/master-view")
+    public List<ScheduleEntryResponse> getMasterView(
+            @RequestParam String faculty,
+            @RequestParam(required = false) LocalDate weekStart,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
+        return scheduleService.getMasterViewEntries(faculty, weekStart, startDate, endDate);
+    }
+
     @PostMapping("/publish")
     public PublishResponse publish(@RequestBody PublishRequest request) {
-        return scheduleService.publish(request.weekStart(), request.groupId());
+        return scheduleService.publish(request.weekStart(), request.groupId(), request.faculty());
     }
 }

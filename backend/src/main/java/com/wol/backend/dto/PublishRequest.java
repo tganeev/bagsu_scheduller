@@ -5,5 +5,6 @@ import java.util.UUID;
 
 public record PublishRequest(
         LocalDate weekStart,
-        UUID groupId
+        UUID groupId,
+        String faculty
 ) {}

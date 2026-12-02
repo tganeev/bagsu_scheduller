@@ -95,9 +95,14 @@ export const scheduleApi = {
       body: JSON.stringify(payload),
     }),
 
-  publish: (weekStart: string, groupId: string) =>
+  getMasterView: (faculty: string, weekStart: string) => {
+    const params = new URLSearchParams({ faculty, weekStart });
+    return fetchApi<ScheduleEntry[]>(`/schedule/master-view?${params.toString()}`);
+  },
+
+  publish: (weekStart: string, groupId?: string, faculty?: string) =>
     fetchApi<PublishResponse>("/schedule/publish", {
       method: "POST",
-      body: JSON.stringify({ weekStart, groupId }),
+      body: JSON.stringify({ weekStart, groupId, faculty }),
     }),
 };

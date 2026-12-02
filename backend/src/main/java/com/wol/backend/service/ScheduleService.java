@@ -131,16 +131,59 @@ public class ScheduleService {
         return new ConflictResponse(conflict, conflicts, conflict ? String.join("; ", conflicts) : "No conflicts");
     }
 
+    @Transactional(readOnly = true)
+    public List<ScheduleEntryResponse> getMasterViewEntries(String faculty, LocalDate weekStart,
+                                                            LocalDate startDate, LocalDate endDate) {
+        if (faculty == null || faculty.isBlank()) {
+            throw new IllegalArgumentException("faculty is required");
+        }
+        LocalDate start;
+        LocalDate end;
+        if (weekStart != null) {
+            start = weekStart;
+            end = weekStart.plusDays(5);
+        } else if (startDate != null && endDate != null) {
+            start = startDate;
+            end = endDate;
+        } else if (startDate != null) {
+            start = startDate;
+            end = startDate.plusDays(5);
+        } else {
+            throw new IllegalArgumentException("weekStart or startDate is required");
+        }
+
+        ScheduleStatus status = isAdmin() ? null : ScheduleStatus.PUBLISHED;
+        return scheduleEntryRepository.findMasterViewByFaculty(faculty, start, end, status)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
     @Transactional
-    public PublishResponse publish(LocalDate weekStart, UUID groupId) {
-        if (weekStart == null || groupId == null) {
-            throw new IllegalArgumentException("weekStart and groupId are required");
+    public PublishResponse publish(LocalDate weekStart, UUID groupId, String faculty) {
+        if (weekStart == null) {
+            throw new IllegalArgumentException("weekStart is required");
+        }
+        if ((groupId == null && (faculty == null || faculty.isBlank()))
+                || (groupId != null && faculty != null && !faculty.isBlank())) {
+            throw new IllegalArgumentException("groupId or faculty is required");
         }
 
         LocalDate start = weekStart.with(DayOfWeek.MONDAY);
-        List<ScheduleEntry> entries = scheduleEntryRepository
-                .findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(
-                        start, start.plusDays(5), groupId, ScheduleStatus.DRAFT);
+        LocalDate end = start.plusDays(5);
+        List<ScheduleEntry> entries;
+        if (faculty != null && !faculty.isBlank()) {
+            List<Group> groups = groupRepository.findByFacultyOrderByNameAsc(faculty);
+            if (groups.isEmpty()) {
+                return new PublishResponse(0, "Опубликовано пар: 0");
+            }
+            List<UUID> groupIds = groups.stream().map(Group::getId).toList();
+            entries = scheduleEntryRepository.findMasterView(groupIds, start, end, ScheduleStatus.DRAFT);
+        } else {
+            entries = scheduleEntryRepository
+                    .findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(
+                            start, end, groupId, ScheduleStatus.DRAFT);
+        }
 
         entries.forEach(entry -> entry.setStatus(ScheduleStatus.PUBLISHED));
         scheduleEntryRepository.saveAll(entries);
