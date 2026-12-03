@@ -12,4 +12,7 @@ public interface CurriculumRepository extends JpaRepository<CurriculumEntry, UUI
     List<CurriculumEntry> findByGroupIdOrderBySubjectNameAsc(UUID groupId);
 
     Optional<CurriculumEntry> findByGroupIdAndSubjectId(UUID groupId, UUID subjectId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT c FROM CurriculumEntry c JOIN FETCH c.group JOIN FETCH c.subject WHERE c.group.faculty = :faculty")
+    List<CurriculumEntry> findByGroupFaculty(@org.springframework.data.repository.query.Param("faculty") String faculty);
 }

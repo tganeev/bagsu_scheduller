@@ -51,5 +51,20 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
                                                 @Param("end") LocalDate end,
                                                 @Param("status") ScheduleStatus status);
 
+    @Query("SELECT e FROM ScheduleEntry e WHERE e.date BETWEEN :start AND :end AND e.status = :status " +
+            "AND (:groupIds IS NULL OR e.group.id IN :groupIds)")
+    List<ScheduleEntry> findForPublish(@Param("start") LocalDate start,
+                                       @Param("end") LocalDate end,
+                                       @Param("status") ScheduleStatus status,
+                                       @Param("groupIds") List<UUID> groupIds);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM ScheduleEntry e WHERE e.date BETWEEN :start AND :end AND e.status = :status " +
+            "AND (:faculty IS NULL OR e.group.faculty = :faculty)")
+    void deleteByDateRangeStatusAndFaculty(@Param("start") LocalDate start,
+                                           @Param("end") LocalDate end,
+                                           @Param("status") ScheduleStatus status,
+                                           @Param("faculty") String faculty);
+
     boolean existsByDateBetweenAndLessonType(LocalDate start, LocalDate end, LessonType lessonType);
 }

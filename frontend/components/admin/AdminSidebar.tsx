@@ -12,6 +12,8 @@ const menu = [
   { href: "/admin/time-slots", label: "Временные слоты", icon: "⏰" },
   { href: "/admin/curriculum", label: "Учебные планы", icon: "📋" },
   { href: "/admin/workload", label: "Нагрузка", icon: "⚖️" },
+  { href: "/admin/generator", label: "Генератор расписания", icon: "✨" },
+  { href: "/admin/ai-assistant", label: "AI Ассистент", icon: "🤖" },
   { href: "/admin/schedule-builder", label: "Конструктор расписания", icon: "📅" },
 ];
 

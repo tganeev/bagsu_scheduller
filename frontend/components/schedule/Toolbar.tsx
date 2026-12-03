@@ -130,6 +130,12 @@ export default function Toolbar({
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Link
+            href="/admin/generator"
+            className="rounded-md border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+          >
+            ✨ Сгенерировать автоматически
+          </Link>
+          <Link
             href="/schedule"
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
           >

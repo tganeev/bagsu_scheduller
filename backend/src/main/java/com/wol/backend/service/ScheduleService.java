@@ -179,10 +179,15 @@ public class ScheduleService {
             }
             List<UUID> groupIds = groups.stream().map(Group::getId).toList();
             entries = scheduleEntryRepository.findMasterView(groupIds, start, end, ScheduleStatus.DRAFT);
+            scheduleEntryRepository.deleteByDateRangeStatusAndFaculty(start, end, ScheduleStatus.PUBLISHED, faculty);
         } else {
             entries = scheduleEntryRepository
                     .findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(
                             start, end, groupId, ScheduleStatus.DRAFT);
+            List<ScheduleEntry> published = scheduleEntryRepository
+                    .findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(
+                            start, end, groupId, ScheduleStatus.PUBLISHED);
+            scheduleEntryRepository.deleteAll(published);
         }
 
         entries.forEach(entry -> entry.setStatus(ScheduleStatus.PUBLISHED));
