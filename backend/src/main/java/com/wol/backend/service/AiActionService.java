@@ -50,6 +50,8 @@ public class AiActionService {
                     + "|четверт(?:ая|ой|ую|ый)|пят(?:ая|ой|ую|ый)|шест(?:ая|ой|ую|ый))\\b");
     private static final Pattern MASS_DELETE = Pattern.compile(
             "(?iuU)\\b(?:все|всё|весь|всю|всех|очист[а-я]*)\\b");
+    private static final Pattern RANGE_WORDS = Pattern.compile(
+            "(?iuU)(на этой неделе|за всю неделю|на неделе|на всю неделю|на неделю|эту неделю|на выходных|на следующей неделе)");
 
     public record ActionResult(String reply, PendingBulkDelete pendingBulkDelete) {
 
@@ -224,16 +226,6 @@ public class AiActionService {
             return ActionResult.message("❓ Уточните группу.");
         }
 
-        String dateText = text(root, "date");
-        if (dateText.isBlank()) {
-            return ActionResult.message("❓ Уточните дату занятия в формате YYYY-MM-DD.");
-        }
-        LocalDate date = parseDate(dateText);
-        if (date == null) {
-            return ActionResult.message(
-                    "❓ Не удалось распознать дату. Укажите её в формате YYYY-MM-DD.");
-        }
-
         Group group = findGroup(groupName);
         if (group == null) {
             return ActionResult.message("Не удалось найти группу «" + groupName
@@ -247,8 +239,40 @@ public class AiActionService {
                     + subjectName + "». Проверьте, существует ли она в справочнике.");
         }
 
-        if (isMassDeleteRequest(userMessage)) {
-            return prepareBulkDelete(group, subject, date);
+        boolean rangeRequested = hasRangeRequest(root, userMessage);
+        boolean massRequested = isMassDeleteRequest(userMessage);
+
+        if (rangeRequested) {
+            LocalDate startDate = resolveRangeStart(root, userMessage);
+            LocalDate endDate = resolveRangeEnd(root, userMessage);
+            if (startDate == null || endDate == null) {
+                return ActionResult.message(
+                        "❓ Уточните период удаления (например: «на этой неделе»).");
+            }
+            if (endDate.isBefore(startDate)) {
+                LocalDate tmp = startDate;
+                startDate = endDate;
+                endDate = tmp;
+            }
+            Integer pairNumber = resolvePairNumber(root, userMessage);
+            if (!massRequested && pairNumber == null) {
+                return ActionResult.message("❓ Уточните номер пары для удаления.");
+            }
+            return prepareBulkDelete(group, subject, startDate, endDate, pairNumber);
+        }
+
+        String dateText = text(root, "date");
+        if (dateText.isBlank()) {
+            return ActionResult.message("❓ Уточните дату занятия в формате YYYY-MM-DD.");
+        }
+        LocalDate date = parseDate(dateText);
+        if (date == null) {
+            return ActionResult.message(
+                    "❓ Не удалось распознать дату. Укажите её в формате YYYY-MM-DD.");
+        }
+
+        if (massRequested) {
+            return prepareBulkDelete(group, subject, date, date, resolvePairNumber(root, userMessage));
         }
 
         Integer pairNumber = parsePairFromMessage(userMessage);
@@ -270,12 +294,12 @@ public class AiActionService {
                         group.getId(), subject.getId(), date, timeSlot.getId());
         if (entry.isEmpty()) {
             return ActionResult.message(
-                    "Ошибка: пара не найдена. Проверьте группу, дисциплину, дату и номер пары.");
+                    "⚠️ Не удалось найти занятий, подходящих под ваш запрос. Проверьте дату и номер пары.");
         }
 
         try {
             scheduleService.delete(entry.get().getId());
-            return ActionResult.message("✅ Пара удалена: " + subject.getName()
+            return ActionResult.message("✅ Успешно удалено пар: 1. " + subject.getName()
                     + " для " + group.getName()
                     + " (" + DATE_FORMAT.format(date) + ", " + pairNumber + " пара).");
         } catch (NotFoundException exception) {
@@ -286,30 +310,39 @@ public class AiActionService {
         }
     }
 
-    private ActionResult prepareBulkDelete(Group group, Subject subject, LocalDate date) {
-        List<ScheduleEntry> entries = findEntriesForBulkDelete(group, subject, date);
-        String dateFormatted = DATE_FORMAT.format(date);
+    private ActionResult prepareBulkDelete(Group group, Subject subject,
+                                           LocalDate startDate, LocalDate endDate,
+                                           Integer pairNumber) {
+        List<ScheduleEntry> entries = findEntriesForBulkDelete(group, subject, startDate, endDate, pairNumber);
         if (entries.isEmpty()) {
-            return ActionResult.message("ℹ️ На " + dateFormatted + " у группы "
-                    + group.getName() + " занятий не найдено.");
+            return ActionResult.message(
+                    "⚠️ Не удалось найти занятий, подходящих под ваш запрос. Проверьте дату и номер пары.");
         }
 
         String subjectPart = subject == null
                 ? ""
                 : " по дисциплине «" + subject.getName() + "»";
+        String targetPart = pairNumber == null
+                ? "все занятия"
+                : pairNumber + "-ю пару";
+        String periodPart = formatPeriod(startDate, endDate);
         String reply = "Найдено " + entries.size() + " " + pairWord(entries.size())
-                + ". Вы уверены, что хотите удалить все занятия" + subjectPart
-                + " для группы " + group.getName() + " на " + dateFormatted
+                + ". Вы уверены, что хотите удалить " + targetPart + subjectPart
+                + " для группы " + group.getName() + " " + periodPart
                 + "? Напишите «Да» для подтверждения.";
         PendingBulkDelete pending = new PendingBulkDelete(
-                group.getName(), date.toString(), subject == null ? null : subject.getName());
+                group.getName(),
+                startDate.equals(endDate) ? startDate.toString() : null,
+                startDate.toString(),
+                endDate.toString(),
+                pairNumber,
+                subject == null ? null : subject.getName());
         return new ActionResult(reply, pending);
     }
 
     @Transactional
     public ActionResult confirmBulkDelete(PendingBulkDelete pending) {
-        if (pending == null || pending.group() == null || pending.group().isBlank()
-                || pending.date() == null || pending.date().isBlank()) {
+        if (pending == null || pending.group() == null || pending.group().isBlank()) {
             return ActionResult.message(
                     "Не удалось подтвердить массовое удаление. Повторите запрос.");
         }
@@ -320,8 +353,13 @@ public class AiActionService {
                     + "». Массовое удаление отменено.");
         }
 
-        LocalDate date = parseDate(pending.date());
-        if (date == null) {
+        LocalDate startDate = pending.startDate() != null && !pending.startDate().isBlank()
+                ? parseDate(pending.startDate())
+                : parseDate(pending.date());
+        LocalDate endDate = pending.endDate() != null && !pending.endDate().isBlank()
+                ? parseDate(pending.endDate())
+                : startDate;
+        if (startDate == null || endDate == null) {
             return ActionResult.message(
                     "Не удалось распознать дату. Массовое удаление отменено.");
         }
@@ -334,26 +372,40 @@ public class AiActionService {
                     + "». Массовое удаление отменено.");
         }
 
-        List<ScheduleEntry> entries = findEntriesForBulkDelete(group, subject, date);
+        List<ScheduleEntry> entries = findEntriesForBulkDelete(
+                group, subject, startDate, endDate, pending.timeSlot());
         if (entries.isEmpty()) {
-            return ActionResult.message("ℹ️ На " + DATE_FORMAT.format(date) + " у группы "
-                    + group.getName() + " занятий уже нет.");
+            return ActionResult.message(
+                    "⚠️ Не удалось найти занятий, подходящих под ваш запрос. Проверьте дату и номер пары.");
         }
 
-        int deleted = entries.size();
+        int deletedCount = entries.size();
         scheduleEntryRepository.deleteAll(entries);
         String subjectPart = subject == null
                 ? ""
                 : " по дисциплине «" + subject.getName() + "»";
-        return ActionResult.message("✅ Все занятия" + subjectPart + " для группы "
-                + group.getName() + " на " + DATE_FORMAT.format(date) + " удалены (удалено "
-                + deleted + " " + pairWord(deleted) + ").");
+        String targetPart = pending.timeSlot() == null
+                ? "Все занятия"
+                : "Пары " + pending.timeSlot() + "-й пары";
+        return ActionResult.message("✅ Успешно удалено пар: " + deletedCount + ". " + targetPart
+                + subjectPart + " для группы " + group.getName() + " "
+                + formatPeriod(startDate, endDate) + " удалены.");
     }
 
-    private List<ScheduleEntry> findEntriesForBulkDelete(Group group, Subject subject, LocalDate date) {
-        return scheduleEntryRepository
-                .findByDateAndGroupIdOrderByTimeSlotPairNumberAsc(date, group.getId())
-                .stream()
+    private List<ScheduleEntry> findEntriesForBulkDelete(Group group, Subject subject,
+                                                         LocalDate startDate, LocalDate endDate,
+                                                         Integer pairNumber) {
+        List<ScheduleEntry> entries;
+        if (pairNumber == null) {
+            entries = scheduleEntryRepository
+                    .findByGroupIdAndDateBetweenOrderByDateAscTimeSlotPairNumberAsc(
+                            group.getId(), startDate, endDate);
+        } else {
+            entries = scheduleEntryRepository
+                    .findByGroupIdAndTimeSlotPairNumberAndDateBetweenOrderByDateAsc(
+                            group.getId(), pairNumber, startDate, endDate);
+        }
+        return entries.stream()
                 .filter(entry -> subject == null
                         || (entry.getSubject() != null
                         && subject.getId().equals(entry.getSubject().getId())))
@@ -362,6 +414,96 @@ public class AiActionService {
 
     private boolean isMassDeleteRequest(String message) {
         return message != null && MASS_DELETE.matcher(message).find();
+    }
+
+    private boolean hasRangeRequest(JsonNode root, String message) {
+        return hasText(root, "startDate")
+                || hasText(root, "endDate")
+                || (message != null && RANGE_WORDS.matcher(message).find());
+    }
+
+    private LocalDate resolveRangeStart(JsonNode root, String userMessage) {
+        String startDate = text(root, "startDate");
+        if (!startDate.isBlank()) {
+            return parseDate(startDate);
+        }
+        String date = text(root, "date");
+        if (!date.isBlank() && !isWeekRangeRequest(userMessage)) {
+            return parseDate(date);
+        }
+        String normalized = userMessage == null ? "" : userMessage.toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
+        if (normalized.contains("следующ")) {
+            return today.with(DayOfWeek.MONDAY).plusWeeks(1);
+        }
+        if (normalized.contains("выходн")) {
+            return today.with(DayOfWeek.SATURDAY);
+        }
+        return today.with(DayOfWeek.MONDAY);
+    }
+
+    private LocalDate resolveRangeEnd(JsonNode root, String userMessage) {
+        String endDate = text(root, "endDate");
+        if (!endDate.isBlank()) {
+            return parseDate(endDate);
+        }
+        String date = text(root, "date");
+        if (!date.isBlank() && !isWeekRangeRequest(userMessage)) {
+            return parseDate(date);
+        }
+        String normalized = userMessage == null ? "" : userMessage.toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
+        if (normalized.contains("следующ")) {
+            return today.with(DayOfWeek.MONDAY).plusWeeks(1).plusDays(6);
+        }
+        if (normalized.contains("выходн")) {
+            return today.with(DayOfWeek.SUNDAY);
+        }
+        return today.with(DayOfWeek.MONDAY).plusDays(6);
+    }
+
+    private boolean isWeekRangeRequest(String message) {
+        return message != null && RANGE_WORDS.matcher(message).find();
+    }
+
+    private Integer resolvePairNumber(JsonNode root, String userMessage) {
+        Integer fromMessage = parsePairFromMessage(userMessage);
+        if (fromMessage != null) {
+            return fromMessage;
+        }
+        JsonNode node = root.get("timeSlot");
+        if (node == null || node.isNull() || node.asText("").isBlank()) {
+            return null;
+        }
+        if (node.isNumber()) {
+            int value = node.asInt();
+            return value >= 1 && value <= 6 ? value : null;
+        }
+        String text = node.asText("").toLowerCase(Locale.ROOT);
+        if (text.contains("null")) return null;
+        Matcher matcher = Pattern.compile("\\d+").matcher(text);
+        if (matcher.find()) {
+            try {
+                int value = Integer.parseInt(matcher.group());
+                return value >= 1 && value <= 6 ? value : null;
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private String formatPeriod(LocalDate startDate, LocalDate endDate) {
+        if (startDate.equals(endDate)) {
+            return "на " + DATE_FORMAT.format(startDate);
+        }
+        return "за период с " + DATE_FORMAT.format(startDate) + " по " + DATE_FORMAT.format(endDate);
+    }
+
+    private boolean hasText(JsonNode root, String field) {
+        JsonNode node = root.get(field);
+        return node != null && !node.isNull() && !node.asText("").isBlank()
+                && !"null".equalsIgnoreCase(node.asText("").trim());
     }
 
     private String pairWord(int count) {

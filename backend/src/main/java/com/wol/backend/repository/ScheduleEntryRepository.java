@@ -34,6 +34,12 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
     Optional<ScheduleEntry> findFirstByGroupIdAndSubjectIdAndDateAndTimeSlotId(
             UUID groupId, UUID subjectId, LocalDate date, UUID timeSlotId);
 
+    List<ScheduleEntry> findByGroupIdAndDateBetweenOrderByDateAscTimeSlotPairNumberAsc(
+            UUID groupId, LocalDate start, LocalDate end);
+
+    List<ScheduleEntry> findByGroupIdAndTimeSlotPairNumberAndDateBetweenOrderByDateAsc(
+            UUID groupId, Integer pairNumber, LocalDate start, LocalDate end);
+
     boolean existsByDateBetweenAndGroupId(LocalDate start, LocalDate end, UUID groupId);
 
     @Query("SELECT e FROM ScheduleEntry e " +

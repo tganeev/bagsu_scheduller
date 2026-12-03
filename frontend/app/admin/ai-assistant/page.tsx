@@ -9,7 +9,10 @@ const STORAGE_KEY = "ai-assistant-history-v1";
 
 type PendingBulkDelete = {
   group: string;
-  date: string;
+  date?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  timeSlot?: number | null;
   subject?: string | null;
 };
 

@@ -57,7 +57,9 @@ public class ContextBuilderService {
     public String buildContext(String userMessage, List<AiChatMessage> history) {
         LocalDate today = LocalDate.now();
         LocalDate weekStart = today.with(DayOfWeek.MONDAY);
-        LocalDate weekEnd = weekStart.plusDays(5);
+        LocalDate weekEnd = weekStart.plusDays(6);
+        LocalDate nextWeekStart = weekStart.plusWeeks(1);
+        LocalDate nextWeekEnd = nextWeekStart.plusDays(6);
         String message = userMessage == null ? "" : userMessage.trim();
         String normalized = message.toLowerCase(Locale.ROOT);
 
@@ -65,8 +67,14 @@ public class ContextBuilderService {
         context.append("КОНТЕКСТ:\n");
         context.append("Текущая дата: ").append(DATE_FORMAT.format(today))
                 .append(" (").append(dayName(today)).append("), ").append(today).append(".\n");
-        context.append("Текущая неделя: ").append(DATE_FORMAT.format(weekStart))
-                .append(" — ").append(DATE_FORMAT.format(weekEnd)).append(".\n");
+        context.append("Начало текущей недели (Пн): ").append(DATE_FORMAT.format(weekStart))
+                .append(", ").append(weekStart).append(".\n");
+        context.append("Конец текущей недели (Вс): ").append(DATE_FORMAT.format(weekEnd))
+                .append(", ").append(weekEnd).append(".\n");
+        context.append("Начало следующей недели (Пн): ").append(DATE_FORMAT.format(nextWeekStart))
+                .append(", ").append(nextWeekStart).append(".\n");
+        context.append("Конец следующей недели (Вс): ").append(DATE_FORMAT.format(nextWeekEnd))
+                .append(", ").append(nextWeekEnd).append(".\n");
         LocalDate tomorrow = today.plusDays(1);
         context.append("Завтра: ").append(DATE_FORMAT.format(tomorrow))
                 .append(" (").append(dayName(tomorrow)).append("), ").append(tomorrow).append(".\n");
