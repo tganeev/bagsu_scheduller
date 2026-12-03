@@ -1,4 +1,7 @@
 package com.wol.backend.dto;
 
-public record AiChatRequest(String message) {
+import java.util.List;
+
+public record AiChatRequest(String message, List<AiChatMessage> history,
+                            PendingBulkDelete pendingBulkDelete) {
 }

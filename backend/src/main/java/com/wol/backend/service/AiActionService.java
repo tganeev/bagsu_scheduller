@@ -1,5 +1,6 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.PendingBulkDelete;
 import com.wol.backend.dto.ScheduleEntryRequest;
 import com.wol.backend.dto.ScheduleEntryResponse;
 import com.wol.backend.entity.Group;
@@ -19,9 +20,11 @@ import com.wol.backend.repository.SubjectRepository;
 import com.wol.backend.repository.TeacherRepository;
 import com.wol.backend.repository.TimeSlotRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -40,11 +43,20 @@ public class AiActionService {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter ALT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    private static final Pattern DIGITS = Pattern.compile("\\d+");
-    private static final Pattern PAIR_REFERENCE = Pattern.compile(
-            "(?iu)(?:\\b[1-6]\\b[\\s\\-]*(?:[а-я]+\\s*)?пар[а-я]*"
-                    + "|пар[а-я]*\\s*(?:№\\s*)?[1-6]\\b"
-                    + "|\\b(?:перв|втор|трет|четверт|пят|шест)[а-я]*\\s+пар[а-я]*)");
+    private static final Pattern PAIR_WITH_DIGIT = Pattern.compile(
+            "(?iuU)\\b([1-6])\\b[\\s\\-]*(?:[а-я]+\\s*)?пар[а-я]*");
+    private static final Pattern ORDINAL_PAIR = Pattern.compile(
+            "(?iuU)\\b(перв(?:ая|ой|ую|ый)|втор(?:ая|ой|ую|ый)|трет(?:ья|ьей|ью|ий)"
+                    + "|четверт(?:ая|ой|ую|ый)|пят(?:ая|ой|ую|ый)|шест(?:ая|ой|ую|ый))\\b");
+    private static final Pattern MASS_DELETE = Pattern.compile(
+            "(?iuU)\\b(?:все|всё|весь|всю|всех|очист[а-я]*)\\b");
+
+    public record ActionResult(String reply, PendingBulkDelete pendingBulkDelete) {
+
+        public static ActionResult message(String reply) {
+            return new ActionResult(reply, null);
+        }
+    }
 
     private final ObjectMapper objectMapper;
     private final GroupRepository groupRepository;
@@ -73,11 +85,11 @@ public class AiActionService {
         this.scheduleService = scheduleService;
     }
 
-    public Optional<String> handleAction(String llmResponse) {
+    public Optional<ActionResult> handleAction(String llmResponse) {
         return handleAction(llmResponse, "");
     }
 
-    public Optional<String> handleAction(String llmResponse, String userMessage) {
+    public Optional<ActionResult> handleAction(String llmResponse, String userMessage) {
         String json = extractJson(llmResponse);
         if (json == null) {
             return Optional.empty();
@@ -88,8 +100,10 @@ public class AiActionService {
             root = objectMapper.readTree(json);
         } catch (RuntimeException exception) {
             if (llmResponse != null && (llmResponse.contains("\"action\"")
-                    || llmResponse.contains("CREATE_SCHEDULE"))) {
-                return Optional.of("Не удалось разобрать команду. Попробуйте переформулировать запрос.");
+                    || llmResponse.contains("CREATE_SCHEDULE")
+                    || llmResponse.contains("DELETE_SCHEDULE"))) {
+                return Optional.of(ActionResult.message(
+                        "Не удалось разобрать команду. Попробуйте переформулировать запрос."));
             }
             return Optional.empty();
         }
@@ -101,20 +115,26 @@ public class AiActionService {
         String action = text(root, "action");
         String error = text(root, "error");
         if (!error.isBlank()) {
-            return Optional.of(error);
+            return Optional.of(ActionResult.message(error));
         }
         if (action.isBlank()) {
             return Optional.empty();
         }
-        if (!"CREATE_SCHEDULE".equalsIgnoreCase(action)) {
-            return Optional.of("Ошибка: действие \"" + action + "\" пока не поддерживается.");
+        String message = userMessage == null ? "" : userMessage;
+        if ("CREATE_SCHEDULE".equalsIgnoreCase(action)) {
+            return Optional.of(ActionResult.message(executeCreateSchedule(root, message)));
+        }
+        if ("DELETE_SCHEDULE".equalsIgnoreCase(action)) {
+            return Optional.of(executeDeleteSchedule(root, message));
         }
 
-        return Optional.of(executeCreateSchedule(root, userMessage == null ? "" : userMessage));
+        return Optional.of(ActionResult.message("Извините, я пока не умею выполнять это действие. "
+                + "Это появится в следующем обновлении."));
     }
 
     private String executeCreateSchedule(JsonNode root, String userMessage) {
-        if (!PAIR_REFERENCE.matcher(userMessage).find()) {
+        Integer messagePair = parsePairFromMessage(userMessage);
+        if (messagePair == null) {
             return "❓ Уточните, на какую пару поставить занятие?";
         }
 
@@ -137,35 +157,34 @@ public class AiActionService {
             return "❓ Не удалось распознать дату. Укажите её в формате YYYY-MM-DD.";
         }
 
-        Integer pairNumber = parsePairNumber(root.get("timeSlot"));
-        if (pairNumber == null) {
-            return "❓ Уточните, на какую пару поставить занятие?";
-        }
+        Integer pairNumber = messagePair;
 
         Group group = findGroup(groupName);
         if (group == null) {
-            return "Ошибка: группа \"" + groupName + "\" не найдена в базе.";
+            return "Не удалось найти группу «" + groupName
+                    + "». Проверьте, существует ли она в справочнике.";
         }
 
         Subject subject = findSubject(subjectName);
         if (subject == null) {
-            return "Ошибка: дисциплина \"" + subjectName + "\" не найдена в базе.";
+            return "Не удалось найти информацию о дисциплине «" + subjectName
+                    + "». Проверьте, существует ли она в справочнике.";
         }
 
         TimeSlot timeSlot = timeSlotRepository.findByPairNumber(pairNumber).orElse(null);
         if (timeSlot == null) {
-            return "Ошибка: пара с номером " + pairNumber + " не найдена в базе.";
+            return "Не удалось найти пару №" + pairNumber + " в справочнике временных слотов.";
         }
 
         Teacher teacher = resolveTeacher(text(root, "teacher"), group, subject);
         if (teacher == null) {
-            return "Ошибка: не удалось определить преподавателя для дисциплины \""
-                    + subject.getName() + "\". Уточните преподавателя.";
+            return "Не удалось определить преподавателя для дисциплины «"
+                    + subject.getName() + "». Уточните преподавателя.";
         }
 
         Room room = resolveRoom(text(root, "room"), date, timeSlot);
         if (room == null) {
-            return "Ошибка: нет свободной аудитории на " + DATE_FORMAT.format(date)
+            return "Не удалось найти свободную аудиторию на " + DATE_FORMAT.format(date)
                     + ", " + pairNumber + " пара.";
         }
 
@@ -193,7 +212,171 @@ public class AiActionService {
             return "Ошибка: " + exception.getMessage();
         } catch (IllegalArgumentException | NotFoundException exception) {
             return "Ошибка: " + exception.getMessage();
+        } catch (RuntimeException exception) {
+            return "Не удалось выполнить действие. Проверьте, что группа, дисциплина "
+                    + "и аудитория существуют в справочниках.";
         }
+    }
+
+    private ActionResult executeDeleteSchedule(JsonNode root, String userMessage) {
+        String groupName = text(root, "group");
+        if (groupName.isBlank()) {
+            return ActionResult.message("❓ Уточните группу.");
+        }
+
+        String dateText = text(root, "date");
+        if (dateText.isBlank()) {
+            return ActionResult.message("❓ Уточните дату занятия в формате YYYY-MM-DD.");
+        }
+        LocalDate date = parseDate(dateText);
+        if (date == null) {
+            return ActionResult.message(
+                    "❓ Не удалось распознать дату. Укажите её в формате YYYY-MM-DD.");
+        }
+
+        Group group = findGroup(groupName);
+        if (group == null) {
+            return ActionResult.message("Не удалось найти группу «" + groupName
+                    + "». Проверьте, существует ли она в справочнике.");
+        }
+
+        String subjectName = text(root, "subject");
+        Subject subject = subjectName.isBlank() ? null : findSubject(subjectName);
+        if (!subjectName.isBlank() && subject == null) {
+            return ActionResult.message("Не удалось найти информацию о дисциплине «"
+                    + subjectName + "». Проверьте, существует ли она в справочнике.");
+        }
+
+        if (isMassDeleteRequest(userMessage)) {
+            return prepareBulkDelete(group, subject, date);
+        }
+
+        Integer pairNumber = parsePairFromMessage(userMessage);
+        if (pairNumber == null) {
+            return ActionResult.message("❓ Уточните номер пары для удаления.");
+        }
+        if (subject == null) {
+            return ActionResult.message("❓ Уточните дисциплину.");
+        }
+
+        TimeSlot timeSlot = timeSlotRepository.findByPairNumber(pairNumber).orElse(null);
+        if (timeSlot == null) {
+            return ActionResult.message("Не удалось найти пару №" + pairNumber
+                    + " в справочнике временных слотов.");
+        }
+
+        Optional<ScheduleEntry> entry = scheduleEntryRepository
+                .findFirstByGroupIdAndSubjectIdAndDateAndTimeSlotId(
+                        group.getId(), subject.getId(), date, timeSlot.getId());
+        if (entry.isEmpty()) {
+            return ActionResult.message(
+                    "Ошибка: пара не найдена. Проверьте группу, дисциплину, дату и номер пары.");
+        }
+
+        try {
+            scheduleService.delete(entry.get().getId());
+            return ActionResult.message("✅ Пара удалена: " + subject.getName()
+                    + " для " + group.getName()
+                    + " (" + DATE_FORMAT.format(date) + ", " + pairNumber + " пара).");
+        } catch (NotFoundException exception) {
+            return ActionResult.message("Ошибка: " + exception.getMessage());
+        } catch (RuntimeException exception) {
+            return ActionResult.message(
+                    "Не удалось удалить пару. Попробуйте ещё раз или проверьте данные.");
+        }
+    }
+
+    private ActionResult prepareBulkDelete(Group group, Subject subject, LocalDate date) {
+        List<ScheduleEntry> entries = findEntriesForBulkDelete(group, subject, date);
+        String dateFormatted = DATE_FORMAT.format(date);
+        if (entries.isEmpty()) {
+            return ActionResult.message("ℹ️ На " + dateFormatted + " у группы "
+                    + group.getName() + " занятий не найдено.");
+        }
+
+        String subjectPart = subject == null
+                ? ""
+                : " по дисциплине «" + subject.getName() + "»";
+        String reply = "Найдено " + entries.size() + " " + pairWord(entries.size())
+                + ". Вы уверены, что хотите удалить все занятия" + subjectPart
+                + " для группы " + group.getName() + " на " + dateFormatted
+                + "? Напишите «Да» для подтверждения.";
+        PendingBulkDelete pending = new PendingBulkDelete(
+                group.getName(), date.toString(), subject == null ? null : subject.getName());
+        return new ActionResult(reply, pending);
+    }
+
+    @Transactional
+    public ActionResult confirmBulkDelete(PendingBulkDelete pending) {
+        if (pending == null || pending.group() == null || pending.group().isBlank()
+                || pending.date() == null || pending.date().isBlank()) {
+            return ActionResult.message(
+                    "Не удалось подтвердить массовое удаление. Повторите запрос.");
+        }
+
+        Group group = findGroup(pending.group());
+        if (group == null) {
+            return ActionResult.message("Не удалось найти группу «" + pending.group()
+                    + "». Массовое удаление отменено.");
+        }
+
+        LocalDate date = parseDate(pending.date());
+        if (date == null) {
+            return ActionResult.message(
+                    "Не удалось распознать дату. Массовое удаление отменено.");
+        }
+
+        Subject subject = pending.subject() == null || pending.subject().isBlank()
+                ? null
+                : findSubject(pending.subject());
+        if (pending.subject() != null && !pending.subject().isBlank() && subject == null) {
+            return ActionResult.message("Не удалось найти дисциплину «" + pending.subject()
+                    + "». Массовое удаление отменено.");
+        }
+
+        List<ScheduleEntry> entries = findEntriesForBulkDelete(group, subject, date);
+        if (entries.isEmpty()) {
+            return ActionResult.message("ℹ️ На " + DATE_FORMAT.format(date) + " у группы "
+                    + group.getName() + " занятий уже нет.");
+        }
+
+        int deleted = entries.size();
+        scheduleEntryRepository.deleteAll(entries);
+        String subjectPart = subject == null
+                ? ""
+                : " по дисциплине «" + subject.getName() + "»";
+        return ActionResult.message("✅ Все занятия" + subjectPart + " для группы "
+                + group.getName() + " на " + DATE_FORMAT.format(date) + " удалены (удалено "
+                + deleted + " " + pairWord(deleted) + ").");
+    }
+
+    private List<ScheduleEntry> findEntriesForBulkDelete(Group group, Subject subject, LocalDate date) {
+        return scheduleEntryRepository
+                .findByDateAndGroupIdOrderByTimeSlotPairNumberAsc(date, group.getId())
+                .stream()
+                .filter(entry -> subject == null
+                        || (entry.getSubject() != null
+                        && subject.getId().equals(entry.getSubject().getId())))
+                .toList();
+    }
+
+    private boolean isMassDeleteRequest(String message) {
+        return message != null && MASS_DELETE.matcher(message).find();
+    }
+
+    private String pairWord(int count) {
+        int lastTwo = count % 100;
+        int last = count % 10;
+        if (lastTwo >= 11 && lastTwo <= 14) {
+            return "пар";
+        }
+        if (last == 1) {
+            return "пара";
+        }
+        if (last >= 2 && last <= 4) {
+            return "пары";
+        }
+        return "пар";
     }
 
     private Group findGroup(String name) {
@@ -275,36 +458,53 @@ public class AiActionService {
         return LessonType.PRACTICE;
     }
 
-    private Integer parsePairNumber(JsonNode node) {
-        if (node == null || node.isNull()) {
-            return null;
+    private Integer parsePairFromMessage(String message) {
+        String normalized = message == null ? "" : message.toLowerCase(Locale.ROOT).trim();
+        if (normalized.matches("[1-6]")) {
+            return Integer.parseInt(normalized);
         }
-        if (node.isNumber()) {
-            return node.asInt();
+        if (normalized.contains("8:30") || normalized.contains("8.30")) return 1;
+        if (normalized.contains("10:10") || normalized.contains("10.10")) return 2;
+        if (normalized.contains("12:30") || normalized.contains("12.30")) return 3;
+        if (normalized.contains("14:10") || normalized.contains("14.10")) return 4;
+
+        Matcher digitPair = PAIR_WITH_DIGIT.matcher(normalized);
+        if (digitPair.find()) {
+            return Integer.parseInt(digitPair.group(1));
         }
-        String value = node.asText("");
-        Matcher matcher = DIGITS.matcher(value);
-        if (!matcher.find()) {
-            return null;
+
+        Matcher ordinalPair = ORDINAL_PAIR.matcher(normalized);
+        if (ordinalPair.find()) {
+            String ordinal = ordinalPair.group(1);
+            if (ordinal.startsWith("перв")) return 1;
+            if (ordinal.startsWith("втор")) return 2;
+            if (ordinal.startsWith("трет")) return 3;
+            if (ordinal.startsWith("четверт")) return 4;
+            if (ordinal.startsWith("пят")) return 5;
+            if (ordinal.startsWith("шест")) return 6;
         }
-        try {
-            return Integer.parseInt(matcher.group());
-        } catch (NumberFormatException exception) {
-            return null;
-        }
+        return null;
     }
 
     private LocalDate parseDate(String value) {
         String normalized = value.trim().toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
         if (normalized.equals("сегодня")) {
-            return LocalDate.now();
+            return today;
         }
         if (normalized.equals("завтра")) {
-            return LocalDate.now().plusDays(1);
+            return today.plusDays(1);
         }
         if (normalized.equals("послезавтра")) {
-            return LocalDate.now().plusDays(2);
+            return today.plusDays(2);
         }
+        if (normalized.contains("понедельник")) return today.with(DayOfWeek.MONDAY);
+        if (normalized.contains("вторник")) return today.with(DayOfWeek.TUESDAY);
+        if (normalized.contains("сред")) return today.with(DayOfWeek.WEDNESDAY);
+        if (normalized.contains("четверг")) return today.with(DayOfWeek.THURSDAY);
+        if (normalized.contains("пятниц")) return today.with(DayOfWeek.FRIDAY);
+        if (normalized.contains("суббот")) return today.with(DayOfWeek.SATURDAY);
+        if (normalized.contains("воскрес")) return today.with(DayOfWeek.SUNDAY);
 
         String candidate = value.length() >= 10 ? value.substring(0, 10) : value;
         try {

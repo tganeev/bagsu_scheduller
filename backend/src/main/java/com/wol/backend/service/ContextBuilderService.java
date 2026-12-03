@@ -1,5 +1,6 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.AiChatMessage;
 import com.wol.backend.entity.Group;
 import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.ScheduleEntry;
@@ -33,7 +34,7 @@ public class ContextBuilderService {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy", RU);
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", RU);
     private static final Pattern GROUP_PATTERN =
-            Pattern.compile("(?iu)\\b[А-ЯЁA-Z]{2,}(?:-[А-ЯЁA-Z0-9]+)+\\b");
+            Pattern.compile("(?iuU)\\b[А-ЯЁA-Z]{2,}(?:-[А-ЯЁA-Z0-9]+)+\\b");
     private static final Pattern TEACHER_NAME_PATTERN =
             Pattern.compile("(?iu)(?:преподавател[а-я]*|препод[а-я]*)\\s+([А-ЯЁ][а-яё]+(?:\\s+[А-ЯЁ][а-яё]+)?)");
 
@@ -50,6 +51,10 @@ public class ContextBuilderService {
     }
 
     public String buildContext(String userMessage) {
+        return buildContext(userMessage, List.of());
+    }
+
+    public String buildContext(String userMessage, List<AiChatMessage> history) {
         LocalDate today = LocalDate.now();
         LocalDate weekStart = today.with(DayOfWeek.MONDAY);
         LocalDate weekEnd = weekStart.plusDays(5);
@@ -66,11 +71,26 @@ public class ContextBuilderService {
         context.append("Завтра: ").append(DATE_FORMAT.format(tomorrow))
                 .append(" (").append(dayName(tomorrow)).append("), ").append(tomorrow).append(".\n");
 
-        List<Group> groups = groupRepository.findAll().stream()
-                .filter(group -> group.getName() != null && !group.getName().isBlank())
-                .filter(group -> normalized.contains(group.getName().toLowerCase(Locale.ROOT)))
-                .sorted(Comparator.comparing(Group::getName))
-                .toList();
+        List<Group> groups = findGroups(message);
+        Matcher currentGroupMatcher = GROUP_PATTERN.matcher(message);
+        String currentGroupReference = currentGroupMatcher.find() ? currentGroupMatcher.group() : null;
+
+        if (groups.isEmpty() && currentGroupReference == null && history != null) {
+            for (int i = history.size() - 1; i >= 0; i--) {
+                AiChatMessage previous = history.get(i);
+                if (previous == null
+                        || previous.content() == null
+                        || previous.content().isBlank()
+                        || !"user".equalsIgnoreCase(previous.role())) {
+                    continue;
+                }
+                List<Group> previousGroups = findGroups(previous.content());
+                if (!previousGroups.isEmpty()) {
+                    groups = previousGroups;
+                    break;
+                }
+            }
+        }
 
         if (!groups.isEmpty()) {
             for (Group group : groups) {
@@ -93,10 +113,9 @@ public class ContextBuilderService {
                 appendSchedule(context, entries, today, false);
             }
         } else {
-            Matcher groupMatcher = GROUP_PATTERN.matcher(message);
-            if (groupMatcher.find()) {
+            if (currentGroupReference != null) {
                 context.append("\nВнимание: данные по группе ")
-                        .append(groupMatcher.group())
+                        .append(currentGroupReference)
                         .append(" не найдены в базе. Сообщи пользователю, что информации нет.\n");
             }
         }
@@ -191,6 +210,15 @@ public class ContextBuilderService {
         }
         item.append(" [").append(statusName(entry.getStatus())).append("]");
         return item.toString();
+    }
+
+    private List<Group> findGroups(String text) {
+        String normalized = text == null ? "" : text.toLowerCase(Locale.ROOT);
+        return groupRepository.findAll().stream()
+                .filter(group -> group.getName() != null && !group.getName().isBlank())
+                .filter(group -> normalized.contains(group.getName().toLowerCase(Locale.ROOT)))
+                .sorted(Comparator.comparing(Group::getName))
+                .toList();
     }
 
     private boolean matchesTeacher(String normalizedMessage, Teacher teacher) {

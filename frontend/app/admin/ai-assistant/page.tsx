@@ -7,6 +7,12 @@ import { ApiError, fetchApi } from "@/lib/api";
 
 const STORAGE_KEY = "ai-assistant-history-v1";
 
+type PendingBulkDelete = {
+  group: string;
+  date: string;
+  subject?: string | null;
+};
+
 const suggestions = [
   "Привет! Чем ты можешь помочь?",
   "Не ставь Иванова в пятницу",
@@ -35,6 +41,7 @@ export default function AiAssistantPage() {
   const [messages, setMessages] = useState<ChatMessageData[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingBulkDelete, setPendingBulkDelete] = useState<PendingBulkDelete | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -73,15 +80,20 @@ export default function AiAssistantPage() {
   async function handleSend(text: string) {
     if (loading) return;
 
+    const history = messages.slice(-6).map(({ role, content }) => ({ role, content }));
     setError(null);
     setMessages((current) => [...current, createMessage("user", text)]);
     setLoading(true);
 
     try {
-      const data = await fetchApi<{ reply: string }>("/admin/ai/chat", {
+      const data = await fetchApi<{
+        reply: string;
+        pendingBulkDelete?: PendingBulkDelete | null;
+      }>("/admin/ai/chat", {
         method: "POST",
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, history, pendingBulkDelete }),
       });
+      setPendingBulkDelete(data.pendingBulkDelete ?? null);
       setMessages((current) => [...current, createMessage("assistant", data.reply)]);
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -102,6 +114,7 @@ export default function AiAssistantPage() {
 
   function clearHistory() {
     setMessages([]);
+    setPendingBulkDelete(null);
     setError(null);
   }
 

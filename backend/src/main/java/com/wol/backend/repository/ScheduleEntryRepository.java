@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UUID> {
@@ -29,6 +30,9 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
     List<ScheduleEntry> findByDateBetween(LocalDate start, LocalDate end);
 
     List<ScheduleEntry> findByGroupIdAndSubjectId(UUID groupId, UUID subjectId);
+
+    Optional<ScheduleEntry> findFirstByGroupIdAndSubjectIdAndDateAndTimeSlotId(
+            UUID groupId, UUID subjectId, LocalDate date, UUID timeSlotId);
 
     boolean existsByDateBetweenAndGroupId(LocalDate start, LocalDate end, UUID groupId);
 
