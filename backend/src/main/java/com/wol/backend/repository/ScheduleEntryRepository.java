@@ -18,6 +18,9 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
     List<ScheduleEntry> findByDateBetweenAndGroupIdOrderByDateAscTimeSlotPairNumberAsc(
             LocalDate start, LocalDate end, UUID groupId);
 
+    List<ScheduleEntry> findByDateBetweenAndTeacherIdOrderByDateAscTimeSlotPairNumberAsc(
+            LocalDate start, LocalDate end, UUID teacherId);
+
     List<ScheduleEntry> findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(
             LocalDate start, LocalDate end, UUID groupId, ScheduleStatus status);
 

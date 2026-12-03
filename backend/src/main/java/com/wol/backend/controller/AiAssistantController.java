@@ -2,6 +2,7 @@ package com.wol.backend.controller;
 
 import com.wol.backend.dto.AiChatRequest;
 import com.wol.backend.dto.AiChatResponse;
+import com.wol.backend.service.ContextBuilderService;
 import com.wol.backend.service.OllamaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,22 +17,31 @@ import org.springframework.web.client.RestClientException;
 public class AiAssistantController {
 
     private static final String SYSTEM_PROMPT = """
-            Ты — экспертный AI-ассистент деканата по составлению расписания в вузе. Твои задачи:
-            1. Отвечать на вопросы о расписании, группах, преподавателях, аудиториях и учебных планах.
-            2. Если пользователь просит составить правило (например, "не ставь Иванова в пятницу"), верни ТОЛЬКО JSON в Markdown-блоке кода:
-               ```json
-               {"teacher": "Иванов", "forbidden_day": "FRIDAY"}
-               ```
-               Дни недели указывай строго на английском: MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY. Не переводи значения на русский. Не добавляй текст до или после JSON-блока.
-            3. Отвечай на русском языке, кратко и по делу.
-            4. Если ты не знаешь ответа, честно скажи об этом.
-            Не придумывай данные, которых нет в вопросе.
+            Ты — AI-ассистент деканата университета. Твоя задача — помогать администраторам.
+            Отвечай на русском языке, кратко и по делу.
+            Если в блоке "КОНТЕКСТ" есть данные, используй их для ответа.
+            Никогда не выдумывай расписание или другие данные, если их нет в контексте.
+            Текущую дату, день недели и расписание бери только из блока "КОНТЕКСТ".
+
+            Если в контексте есть предупреждение "Внимание: данные ... не найдены в базе", ответь только обычным текстом без JSON:
+            - для группы: "Извините, я не нашел информации о такой группе в базе данных."
+            - для преподавателя: "Извините, я не нашел информации о таком преподавателе в базе данных."
+
+            JSON-правило возвращай ТОЛЬКО при явной просьбе создать правило или ограничение (например, "не ставь", "запрети", "составь правило"). В этом случае верни ТОЛЬКО Markdown-блок кода:
+            ```json
+            {"teacher": "Иванов", "forbidden_day": "FRIDAY"}
+            ```
+            Дни недели указывай строго на английском: MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY. Не переводи значения на русский. Не добавляй текст до или после JSON-блока.
+            На вопросы о дате, расписании и общие вопросы JSON не возвращай.
             """;
 
     private final OllamaService ollamaService;
+    private final ContextBuilderService contextBuilderService;
 
-    public AiAssistantController(OllamaService ollamaService) {
+    public AiAssistantController(OllamaService ollamaService,
+                                 ContextBuilderService contextBuilderService) {
         this.ollamaService = ollamaService;
+        this.contextBuilderService = contextBuilderService;
     }
 
     @PostMapping("/chat")
@@ -42,7 +52,10 @@ public class AiAssistantController {
         }
 
         try {
-            String reply = ollamaService.askAi(request.message().trim(), SYSTEM_PROMPT);
+            String message = request.message().trim();
+            String context = contextBuilderService.buildContext(message);
+            String prompt = context + "\n\nВопрос пользователя: " + message;
+            String reply = ollamaService.askAi(prompt, SYSTEM_PROMPT);
             return ResponseEntity.ok(new AiChatResponse(ensureJsonCodeBlock(reply)));
         } catch (RestClientException exception) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
