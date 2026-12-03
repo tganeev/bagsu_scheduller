@@ -62,6 +62,9 @@ public class ContextBuilderService {
                 .append(" (").append(dayName(today)).append("), ").append(today).append(".\n");
         context.append("Текущая неделя: ").append(DATE_FORMAT.format(weekStart))
                 .append(" — ").append(DATE_FORMAT.format(weekEnd)).append(".\n");
+        LocalDate tomorrow = today.plusDays(1);
+        context.append("Завтра: ").append(DATE_FORMAT.format(tomorrow))
+                .append(" (").append(dayName(tomorrow)).append("), ").append(tomorrow).append(".\n");
 
         List<Group> groups = groupRepository.findAll().stream()
                 .filter(group -> group.getName() != null && !group.getName().isBlank())

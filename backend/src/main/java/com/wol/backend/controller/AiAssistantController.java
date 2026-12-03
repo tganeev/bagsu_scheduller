@@ -2,6 +2,7 @@ package com.wol.backend.controller;
 
 import com.wol.backend.dto.AiChatRequest;
 import com.wol.backend.dto.AiChatResponse;
+import com.wol.backend.service.AiActionService;
 import com.wol.backend.service.ContextBuilderService;
 import com.wol.backend.service.OllamaService;
 import org.springframework.http.HttpStatus;
@@ -16,32 +17,16 @@ import org.springframework.web.client.RestClientException;
 @RequestMapping("/api/admin/ai")
 public class AiAssistantController {
 
-    private static final String SYSTEM_PROMPT = """
-            Ты — AI-ассистент деканата университета. Твоя задача — помогать администраторам.
-            Отвечай на русском языке, кратко и по делу.
-            Если в блоке "КОНТЕКСТ" есть данные, используй их для ответа.
-            Никогда не выдумывай расписание или другие данные, если их нет в контексте.
-            Текущую дату, день недели и расписание бери только из блока "КОНТЕКСТ".
-
-            Если в контексте есть предупреждение "Внимание: данные ... не найдены в базе", ответь только обычным текстом без JSON:
-            - для группы: "Извините, я не нашел информации о такой группе в базе данных."
-            - для преподавателя: "Извините, я не нашел информации о таком преподавателе в базе данных."
-
-            JSON-правило возвращай ТОЛЬКО при явной просьбе создать правило или ограничение (например, "не ставь", "запрети", "составь правило"). В этом случае верни ТОЛЬКО Markdown-блок кода:
-            ```json
-            {"teacher": "Иванов", "forbidden_day": "FRIDAY"}
-            ```
-            Дни недели указывай строго на английском: MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY. Не переводи значения на русский. Не добавляй текст до или после JSON-блока.
-            На вопросы о дате, расписании и общие вопросы JSON не возвращай.
-            """;
-
     private final OllamaService ollamaService;
     private final ContextBuilderService contextBuilderService;
+    private final AiActionService aiActionService;
 
     public AiAssistantController(OllamaService ollamaService,
-                                 ContextBuilderService contextBuilderService) {
+                                 ContextBuilderService contextBuilderService,
+                                 AiActionService aiActionService) {
         this.ollamaService = ollamaService;
         this.contextBuilderService = contextBuilderService;
+        this.aiActionService = aiActionService;
     }
 
     @PostMapping("/chat")
@@ -55,8 +40,10 @@ public class AiAssistantController {
             String message = request.message().trim();
             String context = contextBuilderService.buildContext(message);
             String prompt = context + "\n\nВопрос пользователя: " + message;
-            String reply = ollamaService.askAi(prompt, SYSTEM_PROMPT);
-            return ResponseEntity.ok(new AiChatResponse(ensureJsonCodeBlock(reply)));
+            String reply = ollamaService.askAi(prompt, OllamaService.SYSTEM_PROMPT);
+            String response = aiActionService.handleAction(reply, message)
+                    .orElseGet(() -> ensureJsonCodeBlock(reply));
+            return ResponseEntity.ok(new AiChatResponse(response));
         } catch (RestClientException exception) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(new AiChatResponse("Ассистент недоступен. Проверьте запущена ли Ollama"));
