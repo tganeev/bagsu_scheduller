@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -100,21 +101,36 @@ public class OllamaService {
             """;
 
     private final RestClient restClient;
+    private final String provider;
     private final String model;
+    private final String apiKey;
 
-    public OllamaService(@Value("${ollama.url:http://127.0.0.1:11434}") String url,
-                         @Value("${ollama.model:qwen2.5:7b}") String model) {
+    public OllamaService(@Value("${app.ai.url:${ollama.url:http://127.0.0.1:11434}}") String url,
+                         @Value("${app.ai.model:${ollama.model:qwen2.5:7b}}") String model,
+                         @Value("${app.ai.provider:ollama}") String provider,
+                         @Value("${app.ai.api-key:}") String apiKey,
+                         @Value("${app.ai.timeout-seconds:180}") long timeoutSeconds) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(5_000);
-        requestFactory.setReadTimeout(180_000);
+        int timeoutMs = (int) Math.max(5000, timeoutSeconds * 1000);
+        requestFactory.setConnectTimeout(10_000);
+        requestFactory.setReadTimeout(timeoutMs);
         this.restClient = RestClient.builder()
                 .baseUrl(url)
                 .requestFactory(requestFactory)
                 .build();
         this.model = model;
+        this.provider = provider == null ? "ollama" : provider.trim().toLowerCase();
+        this.apiKey = apiKey;
     }
 
     public String askAi(String prompt, String systemContext) {
+        if ("groq".equals(provider) || "openai".equals(provider)) {
+            return askOpenAiCompatible(prompt, systemContext);
+        }
+        return askOllama(prompt, systemContext);
+    }
+
+    private String askOllama(String prompt, String systemContext) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("prompt", prompt);
@@ -129,15 +145,46 @@ public class OllamaService {
                 .retrieve()
                 .body(Map.class);
 
-        if (response == null) {
-            throw new IllegalStateException("Пустой ответ от Ollama");
-        }
-
+        if (response == null) throw new IllegalStateException("Пустой ответ от AI-провайдера");
         Object responseText = response.get("response");
         if (!(responseText instanceof String reply) || reply.isBlank()) {
-            throw new IllegalStateException("Пустой ответ от Ollama");
+            throw new IllegalStateException("Пустой ответ от AI-провайдера");
         }
+        return reply.trim();
+    }
 
+    @SuppressWarnings("unchecked")
+    private String askOpenAiCompatible(String prompt, String systemContext) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("messages", List.of(
+                Map.of("role", "system", "content", systemContext),
+                Map.of("role", "user", "content", prompt)
+        ));
+        body.put("temperature", 0.2);
+        body.put("max_tokens", 512);
+
+        RestClient.RequestBodySpec req = restClient.post()
+                .uri("/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON);
+        if (apiKey != null && !apiKey.isBlank()) {
+            req = req.header("Authorization", "Bearer " + apiKey.trim());
+        }
+        Map<?, ?> response = req.body(body).retrieve().body(Map.class);
+
+        if (response == null) throw new IllegalStateException("Пустой ответ от AI-провайдера");
+        Object choicesObj = response.get("choices");
+        if (!(choicesObj instanceof List<?> choices) || choices.isEmpty()) {
+            throw new IllegalStateException("Пустой ответ от AI-провайдера");
+        }
+        Object first = choices.get(0);
+        if (!(first instanceof Map<?, ?> choice)) throw new IllegalStateException("Пустой ответ от AI-провайдера");
+        Object messageObj = choice.get("message");
+        if (!(messageObj instanceof Map<?, ?> message)) throw new IllegalStateException("Пустой ответ от AI-провайдера");
+        Object content = message.get("content");
+        if (!(content instanceof String reply) || reply.isBlank()) {
+            throw new IllegalStateException("Пустой ответ от AI-провайдера");
+        }
         return reply.trim();
     }
 }
