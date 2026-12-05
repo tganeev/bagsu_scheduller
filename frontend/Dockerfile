@@ -10,6 +10,8 @@ ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
+ARG API_PROXY_TARGET=http://api:8080
+ENV API_PROXY_TARGET=$API_PROXY_TARGET
 
 FROM node:20-alpine AS runner
 WORKDIR /app
