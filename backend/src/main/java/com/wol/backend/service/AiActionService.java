@@ -28,8 +28,10 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -68,6 +70,7 @@ public class AiActionService {
     private final TimeSlotRepository timeSlotRepository;
     private final ScheduleEntryRepository scheduleEntryRepository;
     private final ScheduleService scheduleService;
+    private final ScheduleGeneratorService scheduleGeneratorService;
 
     public AiActionService(ObjectMapper objectMapper,
                            GroupRepository groupRepository,
@@ -76,7 +79,8 @@ public class AiActionService {
                            RoomRepository roomRepository,
                            TimeSlotRepository timeSlotRepository,
                            ScheduleEntryRepository scheduleEntryRepository,
-                           ScheduleService scheduleService) {
+                           ScheduleService scheduleService,
+                           ScheduleGeneratorService scheduleGeneratorService) {
         this.objectMapper = objectMapper;
         this.groupRepository = groupRepository;
         this.subjectRepository = subjectRepository;
@@ -85,6 +89,7 @@ public class AiActionService {
         this.timeSlotRepository = timeSlotRepository;
         this.scheduleEntryRepository = scheduleEntryRepository;
         this.scheduleService = scheduleService;
+        this.scheduleGeneratorService = scheduleGeneratorService;
     }
 
     public Optional<ActionResult> handleAction(String llmResponse) {
@@ -128,6 +133,9 @@ public class AiActionService {
         }
         if ("DELETE_SCHEDULE".equalsIgnoreCase(action)) {
             return Optional.of(executeDeleteSchedule(root, message));
+        }
+        if ("GENERATE_SCHEDULE".equalsIgnoreCase(action)) {
+            return Optional.of(executeGenerateSchedule(root, message));
         }
 
         return Optional.of(ActionResult.message("Извините, я пока не умею выполнять это действие. "
@@ -308,6 +316,106 @@ public class AiActionService {
             return ActionResult.message(
                     "Не удалось удалить пару. Попробуйте ещё раз или проверьте данные.");
         }
+    }
+
+    private ActionResult executeGenerateSchedule(JsonNode root, String userMessage) {
+        LocalDate startDate = resolveGenerationStart(root, userMessage);
+        LocalDate endDate = resolveGenerationEnd(root, userMessage, startDate);
+        if (startDate == null || endDate == null) {
+            return ActionResult.message("❓ Уточните период генерации расписания.");
+        }
+        if (endDate.isBefore(startDate)) {
+            LocalDate tmp = startDate;
+            startDate = endDate;
+            endDate = tmp;
+        }
+
+        String groupName = text(root, "group");
+        String faculty = text(root, "faculty");
+        com.wol.backend.dto.GeneratorRequest request = new com.wol.backend.dto.GeneratorRequest();
+        request.setFaculty(faculty.isBlank() ? null : faculty);
+        request.setGroup(groupName.isBlank() ? null : groupName);
+        request.setWeekStart(startDate);
+        request.setEndDate(endDate);
+        request.setAvoidTeacherConflicts(true);
+        request.setAvoidRoomConflicts(true);
+        request.setAvoidGroupConflicts(true);
+        request.setRespectRoomTypes(true);
+        request.setConstraints(extractConstraints(root));
+
+        List<String> wishes = describeConstraintList(request.getConstraints());
+        String ack = wishes.isEmpty()
+                ? "⏳ Запускаю генерацию расписания..."
+                : "⏳ Принял пожелания (" + wishes.size() + ": " + String.join("; ", wishes)
+                + "). Запускаю генерацию...";
+
+        try {
+            com.wol.backend.dto.GeneratorResult result = scheduleGeneratorService.generate(request);
+            StringBuilder reply = new StringBuilder();
+            reply.append(ack).append("\n\n");
+            reply.append("✅ Расписание на период ").append(DATE_FORMAT.format(startDate))
+                    .append(" — ").append(DATE_FORMAT.format(endDate)).append(" сгенерировано.");
+            reply.append(" Учтено пожеланий: ").append(result.appliedConstraints() == null ? 0 : result.appliedConstraints().size()).append(".");
+            reply.append(" Найдено жестких конфликтов: ").append(result.conflictsCount()).append(".");
+            if (result.unplacedConstraints() != null && !result.unplacedConstraints().isEmpty()) {
+                reply.append(" Учтено не всех пожеланий: ").append(result.unplacedConstraints().size()).append(".");
+            }
+            reply.append("\n[Открыть в Конструкторе](/admin/schedule-builder)");
+            return ActionResult.message(reply.toString());
+        } catch (RuntimeException exception) {
+            return ActionResult.message("Не удалось запустить генерацию: " + exception.getMessage());
+        }
+    }
+
+    private LocalDate resolveGenerationStart(JsonNode root, String userMessage) {
+        String startDate = text(root, "startDate");
+        if (!startDate.isBlank()) return parseDate(startDate);
+        String date = text(root, "date");
+        if (!date.isBlank()) return parseDate(date);
+        String normalized = userMessage == null ? "" : userMessage.toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
+        if (normalized.contains("следующ")) return today.with(DayOfWeek.MONDAY).plusWeeks(1);
+        if (normalized.contains("эт") && normalized.contains("недел")) return today.with(DayOfWeek.MONDAY);
+        return today.with(DayOfWeek.MONDAY);
+    }
+
+    private LocalDate resolveGenerationEnd(JsonNode root, String userMessage, LocalDate startDate) {
+        String endDate = text(root, "endDate");
+        if (!endDate.isBlank()) return parseDate(endDate);
+        String date = text(root, "date");
+        if (!date.isBlank()) return parseDate(date);
+        String normalized = userMessage == null ? "" : userMessage.toLowerCase(Locale.ROOT);
+        LocalDate base = startDate == null ? LocalDate.now().with(DayOfWeek.MONDAY) : startDate;
+        if (normalized.contains("следующ")) return base.with(DayOfWeek.MONDAY).plusDays(6);
+        if (normalized.contains("эт") && normalized.contains("недел")) return LocalDate.now().with(DayOfWeek.MONDAY).plusDays(6);
+        return base.plusDays(6);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> extractConstraints(JsonNode root) {
+        JsonNode node = root.get("constraints");
+        if (node == null || node.isNull() || !node.isObject()) return Map.of();
+        Object obj = objectMapper.convertValue(node, Object.class);
+        return obj instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> describeConstraintList(Map<String, Object> constraints) {
+        if (constraints == null) return List.of();
+        List<String> out = new java.util.ArrayList<>();
+        Object avoid = constraints.get("avoid_teacher_on_day");
+        if (avoid instanceof List<?> list) for (Object item : list) if (item instanceof Map<?, ?> m)
+            out.add("Не ставить " + String.valueOf(m.get("teacher")) + " в " + String.valueOf(m.get("day")));
+        Object pref = constraints.get("subject_time_preference");
+        if (pref instanceof List<?> list) for (Object item : list) if (item instanceof Map<?, ?> m)
+            out.add(String.valueOf(m.get("subject")) + " " + (m.containsKey("type") ? String.valueOf(m.get("type")) : "") + " " + String.valueOf(m.get("timeOfDay")));
+        Object room = constraints.get("room_type_preference");
+        if (room instanceof List<?> list) for (Object item : list) if (item instanceof Map<?, ?> m)
+            out.add(String.valueOf(m.get("subject")) + " в " + String.valueOf(m.get("roomType")));
+        Object max = constraints.get("max_lessons_per_day");
+        if (max instanceof List<?> list) for (Object item : list) if (item instanceof Map<?, ?> m)
+            out.add("Макс. пар/день " + String.valueOf(m.get("group")) + ": " + String.valueOf(m.get("max")));
+        return out;
     }
 
     private ActionResult prepareBulkDelete(Group group, Subject subject,

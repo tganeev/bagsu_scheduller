@@ -64,6 +64,17 @@ public class OllamaService {
             - Для массового удаления за период используй startDate/endDate.
             - Для массового удаления не указывай subject, если пользователь не просит удалить всё по конкретной дисциплине.
 
+            ГЕНЕРАЦИЯ РАСПИСАНИЯ С УЧЕТОМ ПОЖЕЛАНИЙ:
+            Если пользователь просит сгенерировать расписание, верни JSON с action GENERATE_SCHEDULE.
+            Доступные ограничения (constraints):
+            - "avoid_teacher_on_day": [{"teacher":"Иванов","day":"FRIDAY"}]
+            - "subject_time_preference": [{"subject":"Математика","type":"LECTURE","timeOfDay":"MORNING"}]
+            - "room_type_preference": [{"subject":"Физкультура","roomType":"GYM"}]
+            - "max_lessons_per_day": [{"group":"ОБ-11-3","max":3}]
+            timeOfDay: MORNING или AFTERNOON. day: MONDAY..SUNDAY.
+            Пример:
+            {"action":"GENERATE_SCHEDULE","startDate":"2026-12-07","endDate":"2026-12-13","constraints":{"subject_time_preference":[{"subject":"Математика","type":"LECTURE","timeOfDay":"MORNING"}],"avoid_teacher_on_day":[{"teacher":"Иванов","day":"FRIDAY"}]}}
+
             Если номер пары не указан для одиночного действия, верни JSON с ошибкой "Уточните номер пары".
             Для массового действия это правило не применяется.
             Если пользователь отвечает только "Четвертой" после уточнения, считай это номером пары 4.
