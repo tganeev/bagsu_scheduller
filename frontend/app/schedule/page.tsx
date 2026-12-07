@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { scheduleApi } from "@/lib/api";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
 import { useAuthUser } from "@/lib/authStorage";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
-import ScheduleGrid from "@/components/schedule/ScheduleGrid";
+import PublicScheduleView from "@/components/schedule/PublicScheduleView";
 
 export default function SchedulePage() {
   const user = useAuthUser();
-  const [groupId, setGroupId] = useState("");
+  const [faculty, setFaculty] = useState("");
   const currentWeek = useCurrentWeek();
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
   const weekStart = weekOverride ?? currentWeek;
@@ -19,37 +19,51 @@ export default function SchedulePage() {
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: scheduleApi.getGroups });
   const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: scheduleApi.getTimeSlots });
 
-  const groups = groupsQuery.data ?? [];
+  const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const timeSlots = timeSlotsQuery.data ?? [];
-  const activeGroupId = groupId || groups[0]?.id || "";
+  const faculties = useMemo(
+    () =>
+      Array.from(new Set(groups.map((group) => group.faculty)))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, "ru")),
+    [groups]
+  );
+  const activeFaculty = faculty || faculties[0] || "";
+  const facultyGroups = useMemo(
+    () =>
+      groups
+        .filter((group) => group.faculty === activeFaculty)
+        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    [groups, activeFaculty]
+  );
 
-  const weekQuery = useQuery({
-    queryKey: ["public-schedule", activeGroupId, weekStart],
-    queryFn: () => scheduleApi.getWeek(activeGroupId, weekStart, "PUBLISHED"),
-    enabled: Boolean(activeGroupId && weekStart),
+  const masterQuery = useQuery({
+    queryKey: ["public-schedule", activeFaculty, weekStart],
+    queryFn: () => scheduleApi.getMasterView(activeFaculty, weekStart, "PUBLISHED"),
+    enabled: Boolean(activeFaculty && weekStart),
   });
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 font-sans md:p-8">
-      <div className="mx-auto flex max-w-[1400px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1500px] flex-col gap-4">
         <div className="flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Расписание занятий</h1>
             <p className="mt-1 text-sm text-gray-500">
-              Опубликованное расписание. Переключите группу или неделю.
+              Публичное расписание по факультетам в формате печатной версии.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-gray-600">
-              Группа
+              Факультет
               <select
-                value={activeGroupId}
-                onChange={(event) => setGroupId(event.target.value)}
+                value={activeFaculty}
+                onChange={(event) => setFaculty(event.target.value)}
                 className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
               >
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
+                {faculties.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
                   </option>
                 ))}
               </select>
@@ -61,6 +75,7 @@ export default function SchedulePage() {
                 onClick={() => weekStart && setWeekOverride(shiftWeek(weekStart, -7))}
                 className="rounded px-2 py-1 text-sm text-gray-700 hover:bg-white"
                 aria-label="Предыдущая неделя"
+                title="Предыдущая неделя"
               >
                 ←
               </button>
@@ -72,6 +87,7 @@ export default function SchedulePage() {
                 onClick={() => weekStart && setWeekOverride(shiftWeek(weekStart, 7))}
                 className="rounded px-2 py-1 text-sm text-gray-700 hover:bg-white"
                 aria-label="Следующая неделя"
+                title="Следующая неделя"
               >
                 →
               </button>
@@ -95,22 +111,21 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {!activeGroupId || !weekStart || weekQuery.isPending ? (
+        {!activeFaculty || !weekStart || masterQuery.isPending ? (
           <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
             Загрузка расписания…
           </div>
-        ) : weekQuery.isError ? (
+        ) : masterQuery.isError ? (
           <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
             Не удалось загрузить расписание:{" "}
-            {weekQuery.error instanceof Error ? weekQuery.error.message : "ошибка"}
+            {masterQuery.error instanceof Error ? masterQuery.error.message : "ошибка"}
           </div>
         ) : (
-          <ScheduleGrid
+          <PublicScheduleView
             weekStart={weekStart}
             timeSlots={timeSlots}
-            entries={weekQuery.data ?? []}
-            editable={false}
-            onAdd={() => {}}
+            groups={facultyGroups}
+            entries={masterQuery.data ?? []}
           />
         )}
       </div>

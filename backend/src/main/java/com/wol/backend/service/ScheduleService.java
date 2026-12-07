@@ -1,5 +1,6 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.BulkDeleteResult;
 import com.wol.backend.dto.ConflictCheckRequest;
 import com.wol.backend.dto.ConflictResponse;
 import com.wol.backend.dto.PublishResponse;
@@ -123,6 +124,26 @@ public class ScheduleService {
         scheduleEntryRepository.deleteById(id);
     }
 
+    @Transactional
+    public BulkDeleteResult bulkDelete(LocalDate startDate, LocalDate endDate,
+                                       String faculty, List<UUID> groupIds) {
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Укажите период удаления");
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("Дата окончания не может быть раньше даты начала");
+        }
+        String normalizedFaculty = faculty == null || faculty.isBlank() || "ALL".equalsIgnoreCase(faculty)
+                ? null : faculty.trim();
+        List<UUID> normalizedGroups = groupIds == null || groupIds.isEmpty() ? null : groupIds;
+
+
+        int deleted = normalizedGroups == null
+                ? scheduleEntryRepository.deleteBulkByFacultyOrAll(startDate, endDate, normalizedFaculty)
+                : scheduleEntryRepository.deleteBulkByGroups(startDate, endDate, normalizedFaculty, normalizedGroups);
+        return new BulkDeleteResult(deleted, "Удалено пар: " + deleted);
+    }
+
     @Transactional(readOnly = true)
     public ConflictResponse checkConflict(ConflictCheckRequest request) {
         List<String> conflicts = findConflicts(
@@ -133,7 +154,8 @@ public class ScheduleService {
 
     @Transactional(readOnly = true)
     public List<ScheduleEntryResponse> getMasterViewEntries(String faculty, LocalDate weekStart,
-                                                            LocalDate startDate, LocalDate endDate) {
+                                                            LocalDate startDate, LocalDate endDate,
+                                                            ScheduleStatus requestedStatus) {
         if (faculty == null || faculty.isBlank()) {
             throw new IllegalArgumentException("faculty is required");
         }
@@ -152,7 +174,7 @@ public class ScheduleService {
             throw new IllegalArgumentException("weekStart or startDate is required");
         }
 
-        ScheduleStatus status = isAdmin() ? null : ScheduleStatus.PUBLISHED;
+        ScheduleStatus status = isAdmin() ? requestedStatus : ScheduleStatus.PUBLISHED;
         return scheduleEntryRepository.findMasterViewByFaculty(faculty, start, end, status)
                 .stream()
                 .map(this::mapToResponse)

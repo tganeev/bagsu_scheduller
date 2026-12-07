@@ -7,6 +7,7 @@ import com.wol.backend.dto.CurriculumResponse;
 import com.wol.backend.dto.DashboardStatsResponse;
 import com.wol.backend.dto.WorkloadItem;
 import com.wol.backend.service.AdminService;
+import com.wol.backend.service.ReferenceScheduleImporter;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,10 +29,13 @@ public class AdminController {
 
     private final AdminService adminService;
     private final DataSeeder dataSeeder;
+    private final ReferenceScheduleImporter referenceScheduleImporter;
 
-    public AdminController(AdminService adminService, DataSeeder dataSeeder) {
+    public AdminController(AdminService adminService, DataSeeder dataSeeder,
+                           ReferenceScheduleImporter referenceScheduleImporter) {
         this.adminService = adminService;
         this.dataSeeder = dataSeeder;
+        this.referenceScheduleImporter = referenceScheduleImporter;
     }
 
     @GetMapping("/dashboard-stats")
@@ -70,5 +74,12 @@ public class AdminController {
     public Map<String, String> generateMockData() {
         dataSeeder.generateMockData();
         return Map.of("message", "Тестовые данные сгенерированы");
+    }
+
+    @PostMapping("/import-reference-schedule")
+    public Map<String, String> importReferenceSchedule() {
+        ReferenceScheduleImporter.ImportResult result = referenceScheduleImporter.importIfNeeded();
+        return Map.of("message", "Импорт эталона завершён. Пар добавлено: " + result.scheduleEntries()
+                + ", учебных планов: " + result.curricula());
     }
 }

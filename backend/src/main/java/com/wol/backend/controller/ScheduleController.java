@@ -1,5 +1,6 @@
 package com.wol.backend.controller;
 
+import com.wol.backend.dto.BulkDeleteResult;
 import com.wol.backend.dto.ConflictCheckRequest;
 import com.wol.backend.dto.ConflictResponse;
 import com.wol.backend.dto.PublishRequest;
@@ -60,6 +61,15 @@ public class ScheduleController {
         scheduleService.delete(id);
     }
 
+    @DeleteMapping("/bulk")
+    public BulkDeleteResult bulkDelete(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) String faculty,
+            @RequestParam(required = false) List<UUID> groupIds) {
+        return scheduleService.bulkDelete(startDate, endDate, faculty, groupIds);
+    }
+
     @PostMapping("/check-conflict")
     public ConflictResponse checkConflict(@RequestBody ConflictCheckRequest request) {
         return scheduleService.checkConflict(request);
@@ -70,8 +80,9 @@ public class ScheduleController {
             @RequestParam String faculty,
             @RequestParam(required = false) LocalDate weekStart,
             @RequestParam(required = false) LocalDate startDate,
-            @RequestParam(required = false) LocalDate endDate) {
-        return scheduleService.getMasterViewEntries(faculty, weekStart, startDate, endDate);
+            @RequestParam(required = false) LocalDate endDate,
+            @RequestParam(required = false) ScheduleStatus status) {
+        return scheduleService.getMasterViewEntries(faculty, weekStart, startDate, endDate, status);
     }
 
     @PostMapping("/publish")

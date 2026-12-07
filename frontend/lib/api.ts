@@ -96,8 +96,9 @@ export const scheduleApi = {
       body: JSON.stringify(payload),
     }),
 
-  getMasterView: (faculty: string, weekStart: string) => {
+  getMasterView: (faculty: string, weekStart: string, status?: ScheduleStatus) => {
     const params = new URLSearchParams({ faculty, weekStart });
+    if (status) params.set("status", status);
     return fetchApi<ScheduleEntry[]>(`/schedule/master-view?${params.toString()}`);
   },
 
@@ -106,4 +107,22 @@ export const scheduleApi = {
       method: "POST",
       body: JSON.stringify({ weekStart, groupId, faculty }),
     }),
+
+  bulkDelete: (payload: {
+    startDate: string;
+    endDate: string;
+    faculty?: string;
+    groupIds?: string[];
+  }) => {
+    const params = new URLSearchParams({
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+    });
+    if (payload.faculty) params.set("faculty", payload.faculty);
+    payload.groupIds?.forEach((groupId) => params.append("groupIds", groupId));
+    return fetchApi<{ deleted: number; message: string }>(
+      `/schedule/bulk?${params.toString()}`,
+      { method: "DELETE" }
+    );
+  },
 };

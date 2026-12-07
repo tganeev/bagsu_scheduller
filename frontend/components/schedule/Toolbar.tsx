@@ -21,6 +21,7 @@ interface Props {
   onWeekChange: (weekStart: string) => void;
   onAdd: () => void;
   onPublish: () => void;
+  onClear: () => void;
   publishing: boolean;
 }
 
@@ -37,6 +38,7 @@ export default function Toolbar({
   onWeekChange,
   onAdd,
   onPublish,
+  onClear,
   publishing,
 }: Props) {
   const router = useRouter();
@@ -151,6 +153,13 @@ export default function Toolbar({
               Добавить пару
             </button>
           ) : null}
+          <button
+            type="button"
+            onClick={onClear}
+            className="rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+          >
+            Очистить расписание
+          </button>
           <button
             type="button"
             onClick={onPublish}

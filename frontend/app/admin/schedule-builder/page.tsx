@@ -29,6 +29,7 @@ import Palette from "@/components/schedule/Palette";
 import ScheduleGrid from "@/components/schedule/ScheduleGrid";
 import MasterScheduleGrid from "@/components/schedule/MasterScheduleGrid";
 import EntryModal, { type EntryModalState } from "@/components/schedule/EntryModal";
+import ClearScheduleModal from "@/components/schedule/ClearScheduleModal";
 import ToastContainer from "@/components/ui/ToastContainer";
 
 type DragData =
@@ -55,6 +56,7 @@ export default function ScheduleBuilderPage() {
   const [modal, setModal] = useState<EntryModalState | null>(null);
   const [activeDrag, setActiveDrag] = useState<DragData | null>(null);
   const [conflictKey, setConflictKey] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
 
   const entries = useScheduleStore((state) => state.entries);
   const setEntries = useScheduleStore((state) => state.setEntries);
@@ -217,6 +219,27 @@ export default function ScheduleBuilderPage() {
     },
   });
 
+  const clearMutation = useMutation({
+    mutationFn: (payload: {
+      startDate: string;
+      endDate: string;
+      faculty?: string;
+      groupIds?: string[];
+    }) => scheduleApi.bulkDelete(payload),
+    onSuccess: (result) => {
+      pushToast(result.message, "success");
+      setClearOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      queryClient.invalidateQueries({ queryKey: ["schedule-master"] });
+    },
+    onError: (error) => {
+      pushToast(
+        error instanceof ApiError ? error.message : "Не удалось очистить расписание",
+        "error"
+      );
+    },
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
@@ -339,6 +362,7 @@ export default function ScheduleBuilderPage() {
           onWeekChange={setWeekOverride}
           onAdd={() => openAddModal()}
           onPublish={() => publishMutation.mutate()}
+          onClear={() => setClearOpen(true)}
           publishing={publishMutation.isPending}
         />
 
@@ -432,6 +456,18 @@ export default function ScheduleBuilderPage() {
         onClose={() => setModal(null)}
         onSave={handleSave}
       />
+
+      {clearOpen ? (
+        <ClearScheduleModal
+          open={clearOpen}
+          groups={groups}
+          faculties={faculties}
+          weekStart={weekStart}
+          deleting={clearMutation.isPending}
+          onClose={() => setClearOpen(false)}
+          onConfirm={(payload) => clearMutation.mutateAsync(payload)}
+        />
+      ) : null}
 
       <ToastContainer />
     </div>

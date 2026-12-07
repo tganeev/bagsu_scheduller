@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.WolBackendApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-03T14:12:07.182Z" hostname="kk-c6.ufa.21-school.ru" time="8.753">
+<testsuite name="com.wol.backend.WolBackendApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-07T08:39:43.912Z" hostname="kk-c6.ufa.21-school.ru" time="5.627">
   <properties/>
-  <testcase name="contextLoads()" classname="com.wol.backend.WolBackendApplicationTests" time="0.484"/>
-  <system-out><![CDATA[19:12:07.396 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-19:12:07.552 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
-19:12:07.693 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-19:12:07.696 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
+  <testcase name="contextLoads()" classname="com.wol.backend.WolBackendApplicationTests" time="0.247"/>
+  <system-out><![CDATA[13:39:44.046 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+13:39:44.129 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
+13:39:44.193 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+13:39:44.195 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -16,76 +16,36 @@
 
  :: Spring Boot ::                (v4.1.2)
 
-2026-12-03T19:12:08.192+05:00  INFO 1833750 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Starting WolBackendApplicationTests using Java 21.0.6 with PID 1833750 (started by kindlyfr in /opt/goinfre/kindlyfr/Projects/bagsu_scheduller/backend)
-2026-12-03T19:12:08.195+05:00  INFO 1833750 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : No active profile set, falling back to 1 default profile: "default"
-2026-12-03T19:12:08.909+05:00  INFO 1833750 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2026-12-03T19:12:08.985+05:00  INFO 1833750 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 67 ms. Found 10 JPA repository interfaces.
-2026-12-03T19:12:09.625+05:00  INFO 1833750 --- [    Test worker] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
-2026-12-03T19:12:09.669+05:00  INFO 1833750 --- [    Test worker] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
-2026-12-03T19:12:10.049+05:00  INFO 1833750 --- [    Test worker] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2026-12-03T19:12:10.086+05:00  INFO 1833750 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
-2026-12-03T19:12:10.537+05:00  INFO 1833750 --- [    Test worker] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@16fb9fdd
-2026-12-03T19:12:10.539+05:00  INFO 1833750 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
-2026-12-03T19:12:10.580+05:00  WARN 1833750 --- [    Test worker] org.hibernate.orm.deprecation            : HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2026-12-03T19:12:10.615+05:00  INFO 1833750 --- [    Test worker] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
-	Database JDBC URL [jdbc:postgresql://localhost:5432/wol]
-	Database driver: PostgreSQL JDBC Driver
-	Database dialect: PostgreSQLDialect
-	Database version: 18.6
-	Default catalog/schema: wol/public
+2026-12-07T13:39:44.462+05:00  INFO 2788026 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Starting WolBackendApplicationTests using Java 21.0.6 with PID 2788026 (started by kindlyfr in /opt/goinfre/kindlyfr/Projects/bagsu_scheduller/backend)
+2026-12-07T13:39:44.464+05:00  INFO 2788026 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : No active profile set, falling back to 1 default profile: "default"
+2026-12-07T13:39:45.150+05:00  INFO 2788026 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-07T13:39:45.216+05:00  INFO 2788026 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 57 ms. Found 10 JPA repository interfaces.
+2026-12-07T13:39:45.787+05:00  INFO 2788026 --- [    Test worker] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-07T13:39:45.840+05:00  INFO 2788026 --- [    Test worker] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-07T13:39:46.141+05:00  INFO 2788026 --- [    Test worker] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-07T13:39:46.156+05:00  INFO 2788026 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-07T13:39:46.237+05:00  INFO 2788026 --- [    Test worker] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
+2026-12-07T13:39:46.238+05:00  INFO 2788026 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-07T13:39:46.249+05:00  WARN 2788026 --- [    Test worker] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-07T13:39:46.261+05:00  INFO 2788026 --- [    Test worker] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:h2:mem:testdb]
+	Database driver: H2 JDBC Driver
+	Database dialect: H2Dialect
+	Database version: 2.4.240
+	Default catalog/schema: testdb/public
 	Autocommit mode: undefined/unknown
 	Isolation level: READ_COMMITTED [default READ_COMMITTED]
-	JDBC fetch size: none
+	JDBC fetch size: 100
 	Pool: DataSourceConnectionProvider
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2026-12-03T19:12:12.167+05:00  INFO 1833750 --- [    Test worker] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2026-12-03T19:12:12.281+05:00  INFO 1833750 --- [    Test worker] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2026-12-03T19:12:12.363+05:00  INFO 1833750 --- [    Test worker] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
-2026-12-03T19:12:14.070+05:00  WARN 1833750 --- [    Test worker] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2026-12-03T19:12:14.162+05:00  INFO 1833750 --- [    Test worker] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userService
-2026-12-03T19:12:14.983+05:00  INFO 1833750 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Started WolBackendApplicationTests in 7.19 seconds (process running for 8.855)
-Hibernate: select u1_0.id,u1_0.created_at,u1_0.email,u1_0.name,u1_0.password,u1_0.role,u1_0.timezone from users u1_0 where u1_0.email=?
-Hibernate: select count(*) from teachers t1_0
-Hibernate: select count(*) from student_groups g1_0
-Hibernate: select count(*) from subjects s1_0
-Hibernate: select count(*) from rooms r1_0
-Hibernate: select count(*) from time_slots ts1_0
-Hibernate: select s1_0.id,s1_0.name from subjects s1_0 where s1_0.name=?
-Hibernate: select t1_0.id,t1_0.department,t1_0.first_name,t1_0.last_name,t1_0.middle_name from teachers t1_0 where t1_0.last_name=? and t1_0.first_name=?
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.id=?
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.id=?
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.id=?
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.id=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.id=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.id=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.id=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.id=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.id=?
-Hibernate: select count(*) from curriculum_entries ce1_0
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.name=?
-Hibernate: select s1_0.id,s1_0.name from subjects s1_0 where s1_0.name=?
-Hibernate: select s1_0.id,s1_0.name from subjects s1_0 where s1_0.name=?
-Hibernate: select s1_0.id,s1_0.name from subjects s1_0 where s1_0.name=?
-Hibernate: select s1_0.id,s1_0.name from subjects s1_0 where s1_0.name=?
-Hibernate: select t1_0.id,t1_0.department,t1_0.first_name,t1_0.last_name,t1_0.middle_name from teachers t1_0 where t1_0.last_name=? and t1_0.first_name=?
-Hibernate: select t1_0.id,t1_0.department,t1_0.first_name,t1_0.last_name,t1_0.middle_name from teachers t1_0 where t1_0.last_name=? and t1_0.first_name=?
-Hibernate: select t1_0.id,t1_0.department,t1_0.first_name,t1_0.last_name,t1_0.middle_name from teachers t1_0 where t1_0.last_name=? and t1_0.first_name=?
-Hibernate: select t1_0.id,t1_0.department,t1_0.first_name,t1_0.last_name,t1_0.middle_name from teachers t1_0 where t1_0.last_name=? and t1_0.first_name=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.number=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.number=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.number=?
-Hibernate: select r1_0.id,r1_0.building,r1_0.capacity,r1_0.number from rooms r1_0 where r1_0.number=?
-Hibernate: select ts1_0.id,ts1_0.end_time,ts1_0.pair_number,ts1_0.start_time from time_slots ts1_0 where ts1_0.pair_number=?
-Hibernate: select ts1_0.id,ts1_0.end_time,ts1_0.pair_number,ts1_0.start_time from time_slots ts1_0 where ts1_0.pair_number=?
-Hibernate: select ts1_0.id,ts1_0.end_time,ts1_0.pair_number,ts1_0.start_time from time_slots ts1_0 where ts1_0.pair_number=?
-Hibernate: select count(*) from schedule_entries se1_0
-Hibernate: select se1_0.id from schedule_entries se1_0 where se1_0.date between ? and ? and se1_0.lesson_type=? fetch first ? rows only
-Hibernate: insert into schedule_entries (date,group_id,lesson_type,room_id,status,subject_id,teacher_id,time_slot_id,id) values (?,?,?,?,?,?,?,?,?)
-Hibernate: select g1_0.id,g1_0.course,g1_0.faculty,g1_0.name,g1_0.study_form from student_groups g1_0 where g1_0.name=?
-Hibernate: select se1_0.id from schedule_entries se1_0 where se1_0.date between ? and ? and se1_0.group_id=? fetch first ? rows only
+2026-12-07T13:39:46.856+05:00  INFO 2788026 --- [    Test worker] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-07T13:39:46.896+05:00  INFO 2788026 --- [    Test worker] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-07T13:39:46.989+05:00  INFO 2788026 --- [    Test worker] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-07T13:39:48.086+05:00  WARN 2788026 --- [    Test worker] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-07T13:39:48.135+05:00  INFO 2788026 --- [    Test worker] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userService
+2026-12-07T13:39:48.542+05:00  INFO 2788026 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Started WolBackendApplicationTests in 4.303 seconds (process running for 5.278)
+2026-12-07T13:39:49.250+05:00  INFO 2788026 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
 ]]></system-out>
   <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
 WARNING: A Java agent has been loaded dynamically (/opt/goinfre/kindlyfr/android/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy-agent/1.18.15/de6980bb799c25bb1fe9e6c434201299cb5e694e/byte-buddy-agent-1.18.15.jar)

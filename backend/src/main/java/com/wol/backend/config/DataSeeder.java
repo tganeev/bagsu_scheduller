@@ -19,6 +19,8 @@ import com.wol.backend.repository.SubjectRepository;
 import com.wol.backend.repository.TeacherRepository;
 import com.wol.backend.repository.TimeSlotRepository;
 import com.wol.backend.repository.UserRepository;
+import com.wol.backend.service.ReferenceScheduleImporter;
+import com.wol.backend.service.ReferenceScheduleService;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +45,8 @@ public class DataSeeder implements ApplicationRunner {
     private final CurriculumRepository curriculumRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
+    private final ReferenceScheduleImporter referenceScheduleImporter;
+    private final ReferenceScheduleService referenceScheduleService;
 
     public DataSeeder(UserRepository userRepository,
                       TeacherRepository teacherRepository,
@@ -53,7 +57,9 @@ public class DataSeeder implements ApplicationRunner {
                       ScheduleEntryRepository scheduleEntryRepository,
                       CurriculumRepository curriculumRepository,
                       PasswordEncoder passwordEncoder,
-                      JdbcTemplate jdbcTemplate) {
+                      JdbcTemplate jdbcTemplate,
+                      ReferenceScheduleImporter referenceScheduleImporter,
+                      ReferenceScheduleService referenceScheduleService) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.groupRepository = groupRepository;
@@ -64,11 +70,22 @@ public class DataSeeder implements ApplicationRunner {
         this.curriculumRepository = curriculumRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
+        this.referenceScheduleImporter = referenceScheduleImporter;
+        this.referenceScheduleService = referenceScheduleService;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        generateMockData();
+        dropLegacyRoleConstraint();
+        seedAdmin();
+        if (referenceScheduleService.hasReferenceData()) {
+            referenceScheduleImporter.importIfNeeded();
+            backfillDirectoryFields();
+            return;
+        }
+        seedDirectories();
+        seedCurriculum();
+        seedSchedule();
     }
 
     public synchronized void generateMockData() {

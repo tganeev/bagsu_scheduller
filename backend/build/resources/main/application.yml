@@ -1,3 +1,6 @@
-ollama:
-  url: http://127.0.0.1:11434
-  model: qwen2.5:7b
+app:
+  ai:
+    provider: ${AI_PROVIDER:ollama}
+    url: ${AI_API_URL:http://127.0.0.1:11434}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:qwen2.5:7b}
