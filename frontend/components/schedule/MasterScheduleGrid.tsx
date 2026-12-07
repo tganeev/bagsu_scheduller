@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import type { Group, ScheduleEntry, TimeSlot } from "@/types/schedule";
 import { getWeekDates, formatTimeRange, WEEK_DAYS } from "@/lib/date";
 import ScheduleCard from "./ScheduleCard";
+import DragScrollContainer from "./DragScrollContainer";
 
 interface Props {
   weekStart: string;
@@ -99,6 +100,7 @@ export default function MasterScheduleGrid({
   onDelete,
 }: Props) {
   const dates = getWeekDates(weekStart);
+  const minTableWidth = Math.max(1100, 190 + groups.length * 170);
 
   const entriesByKey = new Map<string, ScheduleEntry[]>();
   for (const entry of entries) {
@@ -109,14 +111,17 @@ export default function MasterScheduleGrid({
   }
 
   return (
-    <div className="overflow-auto rounded-lg border border-gray-300 bg-white shadow-sm">
-      <table className="min-w-[1100px] w-full border-separate border-spacing-0 text-sm">
-        <thead>
+    <DragScrollContainer className="rounded-lg border border-gray-300 bg-white shadow-sm">
+      <table
+        className="w-full table-fixed border-collapse text-sm"
+        style={{ minWidth: minTableWidth }}
+      >
+        <thead data-drag-scroll-handle className="cursor-grab active:cursor-grabbing">
           <tr>
-            <th className="sticky left-0 top-0 z-30 w-[110px] border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-left text-xs font-semibold text-gray-700">
+            <th className="sticky left-0 top-0 z-30 w-[100px] min-w-[100px] whitespace-nowrap border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-left text-xs font-semibold text-gray-700">
               День / Дата
             </th>
-            <th className="sticky left-[110px] top-0 z-30 w-[120px] border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-left text-xs font-semibold text-gray-700">
+            <th className="sticky left-[100px] top-0 z-30 w-[90px] min-w-[90px] whitespace-nowrap border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-left text-xs font-semibold text-gray-700">
               Пара
             </th>
             {groups.map((group) => (
@@ -144,13 +149,13 @@ export default function MasterScheduleGrid({
                   {slotIndex === 0 ? (
                     <td
                       rowSpan={timeSlots.length || 1}
-                      className="sticky left-0 z-10 border-b border-r border-gray-300 bg-gray-50 px-2 py-3 align-top text-xs font-semibold text-gray-700"
+                      className="sticky left-0 z-10 w-[100px] min-w-[100px] border-b border-r border-gray-300 bg-gray-50 px-2 py-3 align-top text-xs font-semibold text-gray-700"
                     >
                       <div className="uppercase">{dayLabel}</div>
                       <div className="mt-1 text-gray-500">{dateLabel}</div>
                     </td>
                   ) : null}
-                  <td className="sticky left-[110px] z-10 border-b border-r border-gray-300 bg-white px-2 py-3 align-top text-xs text-gray-700">
+                  <td className="sticky left-[100px] z-10 w-[90px] min-w-[90px] border-b border-r border-gray-300 bg-white px-2 py-3 align-top text-xs text-gray-700">
                     <div className="font-semibold">{slot.pairNumber}.</div>
                     <div className="text-gray-500">
                       {formatTimeRange(slot.startTime, slot.endTime)}
@@ -176,6 +181,6 @@ export default function MasterScheduleGrid({
           )}
         </tbody>
       </table>
-    </div>
+    </DragScrollContainer>
   );
 }

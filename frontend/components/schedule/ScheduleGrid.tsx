@@ -3,6 +3,7 @@
 import type { ScheduleEntry, TimeSlot } from "@/types/schedule";
 import { formatDayShort, formatTimeRange, getWeekDates, WEEK_DAYS } from "@/lib/date";
 import ScheduleCell from "./ScheduleCell";
+import DragScrollContainer from "./DragScrollContainer";
 
 interface Props {
   weekStart: string;
@@ -28,18 +29,22 @@ export default function ScheduleGrid({
   const dates = getWeekDates(weekStart);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-300 bg-white shadow-sm">
+    <DragScrollContainer className="rounded-lg border border-gray-300 bg-white shadow-sm">
       <div
         className="min-w-[980px]"
         style={{ display: "grid", gridTemplateColumns: "94px repeat(6, minmax(150px, 1fr))" }}
       >
-        <div className="border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-xs font-semibold text-gray-600">
+        <div
+          data-drag-scroll-handle
+          className="cursor-grab border-b border-r border-gray-300 bg-gray-100 px-2 py-3 text-xs font-semibold text-gray-600 active:cursor-grabbing"
+        >
           Пара / День
         </div>
         {WEEK_DAYS.map((day, index) => (
           <div
             key={day.label}
-            className="border-b border-r border-gray-300 bg-gray-100 px-2 py-2 text-center last:border-r-0"
+            data-drag-scroll-handle
+            className="cursor-grab border-b border-r border-gray-300 bg-gray-100 px-2 py-2 text-center last:border-r-0 active:cursor-grabbing"
           >
             <div className="text-sm font-bold text-gray-800">{day.label}</div>
             <div className="text-[11px] text-gray-500">{formatDayShort(dates[index])}</div>
@@ -75,6 +80,6 @@ export default function ScheduleGrid({
           </div>
         ))}
       </div>
-    </div>
+    </DragScrollContainer>
   );
 }

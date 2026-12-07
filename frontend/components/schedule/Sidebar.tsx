@@ -171,7 +171,7 @@ export default function Sidebar({
     selectedSubjects.length + selectedTeachers.length + selectedRooms.length > 0;
 
   return (
-    <aside className="flex w-full flex-col gap-4 rounded-lg border border-gray-300 bg-gray-50 p-3 lg:w-72 lg:shrink-0">
+    <aside className="flex w-full min-w-0 flex-col gap-4 rounded-lg border border-gray-300 bg-gray-50 p-3 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-gray-800">Фильтры и элементы</h2>
         <button

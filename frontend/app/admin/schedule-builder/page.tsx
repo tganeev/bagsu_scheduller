@@ -469,37 +469,14 @@ export default function ScheduleBuilderPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-100 p-3 font-sans md:p-6">
-      <div className="mx-auto flex max-w-[1500px] flex-col gap-4">
+    <div className="min-h-screen w-full bg-gray-100 p-3 font-sans md:p-4">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Конструктор расписания</h1>
           <p className="mt-1 text-sm text-gray-500">
             Создавайте пары вручную, перетаскивайте карточки и публикуйте неделю.
           </p>
         </div>
-
-        <Toolbar
-          groups={groups}
-          groupId={activeGroupId}
-          onGroupChange={setGroupId}
-          viewMode={viewMode}
-          onViewModeChange={(mode) => {
-            setViewMode(mode);
-            setActiveDrag(null);
-          }}
-          faculty={activeFaculty}
-          faculties={faculties}
-          onFacultyChange={setFaculty}
-          courses={courses}
-          course={activeCourse}
-          onCourseChange={setCourse}
-          weekStart={weekStart}
-          onWeekChange={setWeekOverride}
-          onAdd={() => openAddModal()}
-          onPublish={() => publishMutation.mutate()}
-          onClear={() => setClearOpen(true)}
-          publishing={publishMutation.isPending}
-        />
 
         <DndContext
           sensors={sensors}
@@ -508,7 +485,31 @@ export default function ScheduleBuilderPage() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveDrag(null)}
         >
-          <div className="flex flex-col gap-4 lg:flex-row">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+            <div className="lg:col-span-2">
+              <Toolbar
+                groups={groups}
+                groupId={activeGroupId}
+                onGroupChange={setGroupId}
+                viewMode={viewMode}
+                onViewModeChange={(mode) => {
+                  setViewMode(mode);
+                  setActiveDrag(null);
+                }}
+                faculty={activeFaculty}
+                faculties={faculties}
+                onFacultyChange={setFaculty}
+                courses={courses}
+                course={activeCourse}
+                onCourseChange={setCourse}
+                weekStart={weekStart}
+                onWeekChange={setWeekOverride}
+                onAdd={() => openAddModal()}
+                onPublish={() => publishMutation.mutate()}
+                onClear={() => setClearOpen(true)}
+                publishing={publishMutation.isPending}
+              />
+            </div>
             <Sidebar
               subjects={subjects}
               teachers={teachers}
@@ -526,7 +527,7 @@ export default function ScheduleBuilderPage() {
               }}
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               {viewMode === "group" ? (
                 !activeGroupId || !weekStart || weekQuery.isPending ? (
                   <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
