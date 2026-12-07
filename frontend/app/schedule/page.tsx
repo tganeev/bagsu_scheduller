@@ -39,7 +39,12 @@ export default function SchedulePage() {
 
   const masterQuery = useQuery({
     queryKey: ["public-schedule", activeFaculty, weekStart],
-    queryFn: () => scheduleApi.getMasterView(activeFaculty, weekStart, "PUBLISHED"),
+    queryFn: () =>
+      scheduleApi.getMasterView({
+        faculty: activeFaculty,
+        weekStart,
+        status: "PUBLISHED",
+      }),
     enabled: Boolean(activeFaculty && weekStart),
   });
 

@@ -1,23 +1,90 @@
 "use client";
 
+import { useDroppable } from "@dnd-kit/core";
 import type { Group, ScheduleEntry, TimeSlot } from "@/types/schedule";
-import { LESSON_TYPE_LABEL } from "@/types/schedule";
-import { formatTimeRange, getWeekDates, WEEK_DAYS } from "@/lib/date";
+import { getWeekDates, formatTimeRange, WEEK_DAYS } from "@/lib/date";
+import ScheduleCard from "./ScheduleCard";
 
 interface Props {
   weekStart: string;
   timeSlots: TimeSlot[];
   groups: Group[];
   entries: ScheduleEntry[];
+  editable?: boolean;
+  conflictKey?: string | null;
+  onAdd?: (date: string, timeSlot: TimeSlot, group: Group) => void;
+  onEdit?: (entry: ScheduleEntry) => void;
+  onDelete?: (entry: ScheduleEntry) => void;
 }
 
-function shortTeacher(entry: ScheduleEntry): string {
-  const teacher = entry.teacher;
-  const initials = [teacher.firstName, teacher.middleName]
-    .filter(Boolean)
-    .map((part) => `${part?.[0] ?? ""}.`)
-    .join(" ");
-  return `${teacher.lastName}${initials ? ` ${initials}` : ""}`.trim();
+function MasterCell({
+  date,
+  timeSlot,
+  group,
+  entries,
+  editable,
+  conflictKey,
+  onAdd,
+  onEdit,
+  onDelete,
+}: {
+  date: string;
+  timeSlot: TimeSlot;
+  group: Group;
+  entries: ScheduleEntry[];
+  editable: boolean;
+  conflictKey?: string | null;
+  onAdd?: (date: string, timeSlot: TimeSlot, group: Group) => void;
+  onEdit?: (entry: ScheduleEntry) => void;
+  onDelete?: (entry: ScheduleEntry) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `cell-${date}-${timeSlot.id}-${group.id}`,
+    data: {
+      type: "cell",
+      date,
+      timeSlotId: timeSlot.id,
+      pairNumber: timeSlot.pairNumber,
+      groupId: group.id,
+    },
+    disabled: !editable,
+  });
+
+  const isConflict = conflictKey === `${date}-${timeSlot.id}-${group.id}`;
+
+  return (
+    <td
+      ref={setNodeRef}
+      onClick={() => {
+        if (editable && entries.length === 0) onAdd?.(date, timeSlot, group);
+      }}
+      className={`border-b border-r border-gray-200 px-2 py-2 align-top transition last:border-r-0 ${
+        editable && entries.length === 0 ? "cursor-pointer hover:bg-blue-50/60" : ""
+      } ${isOver ? "bg-blue-100 ring-2 ring-inset ring-blue-400" : ""} ${
+        isConflict ? "bg-red-100 ring-2 ring-inset ring-red-400" : ""
+      }`}
+    >
+      {entries.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {entries.map((entry) => (
+            <ScheduleCard
+              key={entry.id}
+              entry={entry}
+              editable={editable}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
+      ) : editable ? (
+        <div className="flex h-16 items-center justify-center text-2xl font-light text-gray-300">
+          +
+        </div>
+      ) : (
+        <div className="h-16" />
+      )}
+    </td>
+  );
 }
 
 export default function MasterScheduleGrid({
@@ -25,6 +92,11 @@ export default function MasterScheduleGrid({
   timeSlots,
   groups,
   entries,
+  editable = false,
+  conflictKey,
+  onAdd,
+  onEdit,
+  onDelete,
 }: Props) {
   const dates = getWeekDates(weekStart);
 
@@ -84,42 +156,20 @@ export default function MasterScheduleGrid({
                       {formatTimeRange(slot.startTime, slot.endTime)}
                     </div>
                   </td>
-                  {groups.map((group) => {
-                    const cellEntries =
-                      entriesByKey.get(`${date}|${slot.id}|${group.id}`) ?? [];
-                    return (
-                      <td
-                        key={group.id}
-                        className="border-b border-r border-gray-200 px-2 py-2 align-top last:border-r-0"
-                      >
-                        {cellEntries.length === 0 ? (
-                          <div className="h-16" />
-                        ) : (
-                          <div className="flex flex-col gap-2">
-                            {cellEntries.map((entry) => (
-                              <div
-                                key={entry.id}
-                                className="min-h-16 rounded border border-gray-200 bg-white p-2"
-                              >
-                                <div className="text-[13px] font-semibold leading-snug text-gray-900">
-                                  {entry.subject.name}
-                                </div>
-                                <div className="mt-1 text-[11px] text-gray-600">
-                                  {LESSON_TYPE_LABEL[entry.lessonType]}
-                                </div>
-                                <div className="mt-1 text-[11px] text-gray-500">
-                                  {shortTeacher(entry)}
-                                </div>
-                                <div className="mt-2 text-right text-[11px] font-semibold text-gray-800">
-                                  {entry.room.number}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
+                  {groups.map((group) => (
+                    <MasterCell
+                      key={group.id}
+                      date={date}
+                      timeSlot={slot}
+                      group={group}
+                      entries={entriesByKey.get(`${date}|${slot.id}|${group.id}`) ?? []}
+                      editable={editable}
+                      conflictKey={conflictKey}
+                      onAdd={onAdd}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                    />
+                  ))}
                 </tr>
               );
             })

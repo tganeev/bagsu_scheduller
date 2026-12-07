@@ -6,7 +6,7 @@ import type { Group } from "@/types/schedule";
 import { clearAuthSession } from "@/lib/authStorage";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
 
-export type ScheduleViewMode = "group" | "master";
+export type ScheduleViewMode = "group" | "faculty" | "flow";
 
 interface Props {
   groups: Group[];
@@ -17,6 +17,9 @@ interface Props {
   faculty: string;
   faculties: string[];
   onFacultyChange: (faculty: string) => void;
+  courses: number[];
+  course: number;
+  onCourseChange: (course: number) => void;
   weekStart: string;
   onWeekChange: (weekStart: string) => void;
   onAdd: () => void;
@@ -24,6 +27,12 @@ interface Props {
   onClear: () => void;
   publishing: boolean;
 }
+
+const MODES: { value: ScheduleViewMode; label: string }[] = [
+  { value: "group", label: "Вид группы" },
+  { value: "faculty", label: "Вид факультета" },
+  { value: "flow", label: "Вид потока" },
+];
 
 export default function Toolbar({
   groups,
@@ -34,6 +43,9 @@ export default function Toolbar({
   faculty,
   faculties,
   onFacultyChange,
+  courses,
+  course,
+  onCourseChange,
   weekStart,
   onWeekChange,
   onAdd,
@@ -48,32 +60,30 @@ export default function Toolbar({
     router.push("/login");
   };
 
+  const publishDisabled =
+    publishing ||
+    (viewMode === "group" ? !groupId : viewMode === "faculty" ? !faculty : !course);
+
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex overflow-hidden rounded-md border border-gray-300">
-          <button
-            type="button"
-            onClick={() => onViewModeChange("group")}
-            className={`px-3 py-1.5 text-sm font-medium transition ${
-              viewMode === "group"
-                ? "bg-blue-600 text-white"
-                : "bg-white text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            Вид группы
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("master")}
-            className={`border-l border-gray-300 px-3 py-1.5 text-sm font-medium transition ${
-              viewMode === "master"
-                ? "bg-blue-600 text-white"
-                : "bg-white text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            Вид потока
-          </button>
+          {MODES.map((mode, index) => (
+            <button
+              key={mode.value}
+              type="button"
+              onClick={() => onViewModeChange(mode.value)}
+              className={`px-3 py-1.5 text-sm font-medium transition ${
+                index > 0 ? "border-l border-gray-300" : ""
+              } ${
+                viewMode === mode.value
+                  ? "bg-blue-600 text-white"
+                  : "bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
         </div>
 
         {viewMode === "group" ? (
@@ -91,9 +101,9 @@ export default function Toolbar({
               ))}
             </select>
           </label>
-        ) : (
+        ) : viewMode === "faculty" ? (
           <label className="flex items-center gap-2 text-sm text-gray-600">
-            Поток / факультет
+            Факультет
             <select
               value={faculty}
               onChange={(event) => onFacultyChange(event.target.value)}
@@ -102,6 +112,21 @@ export default function Toolbar({
               {faculties.map((item) => (
                 <option key={item} value={item}>
                   {item}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            Поток
+            <select
+              value={course}
+              onChange={(event) => onCourseChange(Number(event.target.value))}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+            >
+              {courses.map((item) => (
+                <option key={item} value={item}>
+                  {item} курс
                 </option>
               ))}
             </select>
@@ -163,7 +188,7 @@ export default function Toolbar({
           <button
             type="button"
             onClick={onPublish}
-            disabled={publishing || (viewMode === "group" ? !groupId : !faculty)}
+            disabled={publishDisabled}
             className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
           >
             {publishing ? "Публикация…" : "Опубликовать"}

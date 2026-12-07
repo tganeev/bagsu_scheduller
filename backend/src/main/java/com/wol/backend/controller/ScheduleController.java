@@ -77,16 +77,17 @@ public class ScheduleController {
 
     @GetMapping("/master-view")
     public List<ScheduleEntryResponse> getMasterView(
-            @RequestParam String faculty,
+            @RequestParam(required = false) String faculty,
+            @RequestParam(required = false) Integer course,
             @RequestParam(required = false) LocalDate weekStart,
             @RequestParam(required = false) LocalDate startDate,
             @RequestParam(required = false) LocalDate endDate,
             @RequestParam(required = false) ScheduleStatus status) {
-        return scheduleService.getMasterViewEntries(faculty, weekStart, startDate, endDate, status);
+        return scheduleService.getMasterViewEntries(faculty, course, weekStart, startDate, endDate, status);
     }
 
     @PostMapping("/publish")
     public PublishResponse publish(@RequestBody PublishRequest request) {
-        return scheduleService.publish(request.weekStart(), request.groupId(), request.faculty());
+        return scheduleService.publish(request.weekStart(), request.groupId(), request.faculty(), request.course());
     }
 }

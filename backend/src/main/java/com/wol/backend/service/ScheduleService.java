@@ -153,11 +153,13 @@ public class ScheduleService {
     }
 
     @Transactional(readOnly = true)
-    public List<ScheduleEntryResponse> getMasterViewEntries(String faculty, LocalDate weekStart,
+    public List<ScheduleEntryResponse> getMasterViewEntries(String faculty, Integer course,
+                                                            LocalDate weekStart,
                                                             LocalDate startDate, LocalDate endDate,
                                                             ScheduleStatus requestedStatus) {
-        if (faculty == null || faculty.isBlank()) {
-            throw new IllegalArgumentException("faculty is required");
+        List<Group> groups = resolveGroups(faculty, course);
+        if (groups.isEmpty()) {
+            return List.of();
         }
         LocalDate start;
         LocalDate end;
@@ -175,33 +177,51 @@ public class ScheduleService {
         }
 
         ScheduleStatus status = isAdmin() ? requestedStatus : ScheduleStatus.PUBLISHED;
-        return scheduleEntryRepository.findMasterViewByFaculty(faculty, start, end, status)
+        List<UUID> groupIds = groups.stream().map(Group::getId).toList();
+        return scheduleEntryRepository.findMasterView(groupIds, start, end, status)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
+    private List<Group> resolveGroups(String faculty, Integer course) {
+        boolean hasFaculty = faculty != null && !faculty.isBlank();
+        if (!hasFaculty && course == null) {
+            throw new IllegalArgumentException("faculty or course is required");
+        }
+        if (hasFaculty && course != null) {
+            return groupRepository.findByFacultyAndCourseOrderByNameAsc(faculty.trim(), course);
+        }
+        if (hasFaculty) {
+            return groupRepository.findByFacultyOrderByNameAsc(faculty.trim());
+        }
+        return groupRepository.findByCourseOrderByNameAsc(course);
+    }
+
     @Transactional
-    public PublishResponse publish(LocalDate weekStart, UUID groupId, String faculty) {
+    public PublishResponse publish(LocalDate weekStart, UUID groupId, String faculty, Integer course) {
         if (weekStart == null) {
             throw new IllegalArgumentException("weekStart is required");
         }
-        if ((groupId == null && (faculty == null || faculty.isBlank()))
-                || (groupId != null && faculty != null && !faculty.isBlank())) {
-            throw new IllegalArgumentException("groupId or faculty is required");
+        boolean hasFaculty = faculty != null && !faculty.isBlank();
+        boolean hasCourse = course != null;
+        if ((groupId == null && !hasFaculty && !hasCourse)
+                || (groupId != null && (hasFaculty || hasCourse))) {
+            throw new IllegalArgumentException("groupId, faculty or course is required");
         }
 
         LocalDate start = weekStart.with(DayOfWeek.MONDAY);
         LocalDate end = start.plusDays(5);
         List<ScheduleEntry> entries;
-        if (faculty != null && !faculty.isBlank()) {
-            List<Group> groups = groupRepository.findByFacultyOrderByNameAsc(faculty);
+        if (hasFaculty || hasCourse) {
+            List<Group> groups = resolveGroups(faculty, course);
             if (groups.isEmpty()) {
                 return new PublishResponse(0, "Опубликовано пар: 0");
             }
             List<UUID> groupIds = groups.stream().map(Group::getId).toList();
             entries = scheduleEntryRepository.findMasterView(groupIds, start, end, ScheduleStatus.DRAFT);
-            scheduleEntryRepository.deleteByDateRangeStatusAndFaculty(start, end, ScheduleStatus.PUBLISHED, faculty);
+            scheduleEntryRepository.deleteByDateRangeStatusAndGroupIds(
+                    start, end, ScheduleStatus.PUBLISHED, groupIds);
         } else {
             entries = scheduleEntryRepository
                     .findByDateBetweenAndGroupIdAndStatusOrderByDateAscTimeSlotPairNumberAsc(

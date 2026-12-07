@@ -108,6 +108,28 @@ class ReferenceScheduleImportTest {
     }
 
     @Test
+    void masterViewSupportsFacultyAndCourseFilters() {
+        var byCourse = scheduleService.getMasterViewEntries(null, 4, WEEK_START, null, null, null);
+        assertThat(byCourse).isNotEmpty();
+        assertThat(byCourse).allMatch(entry -> Integer.valueOf(4).equals(entry.group().getCourse()));
+
+        var byFacultyAndCourse = scheduleService.getMasterViewEntries(
+                FACULTY, 4, WEEK_START, null, null, null);
+        assertThat(byFacultyAndCourse).isNotEmpty();
+        assertThat(byFacultyAndCourse).allMatch(entry ->
+                FACULTY.equals(entry.group().getFaculty())
+                        && Integer.valueOf(4).equals(entry.group().getCourse()));
+    }
+
+    @Test
+    @Transactional
+    void publishSupportsCourseFilter() {
+        var result = scheduleService.publish(WEEK_START, null, null, 4);
+        assertThat(result).isNotNull();
+        assertThat(result.message()).contains("Опубликовано пар:");
+    }
+
+    @Test
     @Transactional
     void bulkDeleteRemovesEntriesByGroupsAndFaculty() {
         var group = groupRepository.findByName("ОБГ-41-3").orElseThrow();

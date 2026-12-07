@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-07T08:39:49.542Z" hostname="kk-c6.ufa.21-school.ru" time="0.274">
+<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-07T09:36:25.661Z" hostname="kk-c6.ufa.21-school.ru" time="0.288">
   <properties/>
-  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.038"/>
-  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.178"/>
-  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.047"/>
-  <system-out><![CDATA[2026-12-07T13:39:49.543+05:00  INFO 2788026 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-07T13:39:49.549+05:00  INFO 2788026 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
-2026-12-07T13:39:49.550+05:00  INFO 2788026 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-07T13:39:49.550+05:00  INFO 2788026 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+  <testcase name="publishSupportsCourseFilter()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.059"/>
+  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.018"/>
+  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.142"/>
+  <testcase name="masterViewSupportsFacultyAndCourseFilters()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.02"/>
+  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.034"/>
+  <system-out><![CDATA[2026-12-07T14:36:25.663+05:00  INFO 2800314 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-07T14:36:25.670+05:00  INFO 2800314 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+2026-12-07T14:36:25.670+05:00  INFO 2800314 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-07T14:36:25.671+05:00  INFO 2800314 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
 Reference similarity: time=0.16, teacher=0.38, overall=0.27, generated=50
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>

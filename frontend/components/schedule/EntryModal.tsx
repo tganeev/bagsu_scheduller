@@ -18,8 +18,10 @@ import { formatTimeRange } from "@/lib/date";
 export interface EntryModalState {
   date: string;
   timeSlotId: string;
+  groupId?: string;
   subjectId?: string;
   teacherId?: string;
+  roomId?: string;
   entry?: ScheduleEntry;
 }
 
@@ -56,7 +58,7 @@ export default function EntryModal({
   const [teacherId, setTeacherId] = useState(
     state?.entry?.teacher.id ?? state?.teacherId ?? ""
   );
-  const [roomId, setRoomId] = useState(state?.entry?.room.id ?? "");
+  const [roomId, setRoomId] = useState(state?.entry?.room.id ?? state?.roomId ?? "");
   const [lessonType, setLessonType] = useState<LessonType>(
     state?.entry?.lessonType ?? "PRACTICE"
   );

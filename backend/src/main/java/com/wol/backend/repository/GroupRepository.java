@@ -11,4 +11,8 @@ public interface GroupRepository extends JpaRepository<Group, UUID> {
     Optional<Group> findByName(String name);
 
     List<Group> findByFacultyOrderByNameAsc(String faculty);
+
+    List<Group> findByCourseOrderByNameAsc(Integer course);
+
+    List<Group> findByFacultyAndCourseOrderByNameAsc(String faculty, Integer course);
 }
