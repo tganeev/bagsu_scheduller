@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -54,6 +54,22 @@ function toggleId(values: string[], id: string): string[] {
   return values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
 }
 
+const SIDEBAR_STORAGE_KEY = "schedule-builder-sidebar-open";
+const SIDEBAR_EVENT = "schedule-builder-sidebar-change";
+
+function subscribeSidebar(callback: () => void): () => void {
+  window.addEventListener(SIDEBAR_EVENT, callback);
+  return () => window.removeEventListener(SIDEBAR_EVENT, callback);
+}
+
+function getSidebarSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 export default function ScheduleBuilderPage() {
   const queryClient = useQueryClient();
   const pushToast = useToastStore((state) => state.push);
@@ -72,6 +88,15 @@ export default function ScheduleBuilderPage() {
   const [subjectFilterIds, setSubjectFilterIds] = useState<string[]>([]);
   const [teacherFilterIds, setTeacherFilterIds] = useState<string[]>([]);
   const [roomFilterIds, setRoomFilterIds] = useState<string[]>([]);
+  const sidebarOpen = useSyncExternalStore(subscribeSidebar, getSidebarSnapshot, () => true);
+  const toggleSidebar = useCallback(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarOpen ? "0" : "1");
+    } catch {
+      // localStorage may be unavailable
+    }
+    window.dispatchEvent(new Event(SIDEBAR_EVENT));
+  }, [sidebarOpen]);
 
   const entries = useScheduleStore((state) => state.entries);
   const setEntries = useScheduleStore((state) => state.setEntries);
@@ -485,8 +510,12 @@ export default function ScheduleBuilderPage() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveDrag(null)}
         >
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-            <div className="lg:col-span-2">
+          <div
+            className={`grid grid-cols-1 gap-4 lg:items-start ${
+              sidebarOpen ? "lg:grid-cols-[18rem_minmax(0,1fr)]" : ""
+            }`}
+          >
+            <div className="lg:col-span-full">
               <Toolbar
                 groups={groups}
                 groupId={activeGroupId}
@@ -508,24 +537,28 @@ export default function ScheduleBuilderPage() {
                 onPublish={() => publishMutation.mutate()}
                 onClear={() => setClearOpen(true)}
                 publishing={publishMutation.isPending}
+                sidebarOpen={sidebarOpen}
+                onToggleSidebar={toggleSidebar}
               />
             </div>
-            <Sidebar
-              subjects={subjects}
-              teachers={teachers}
-              rooms={rooms}
-              selectedSubjects={subjectFilterIds}
-              selectedTeachers={teacherFilterIds}
-              selectedRooms={roomFilterIds}
-              onToggleSubject={(id) => setSubjectFilterIds((current) => toggleId(current, id))}
-              onToggleTeacher={(id) => setTeacherFilterIds((current) => toggleId(current, id))}
-              onToggleRoom={(id) => setRoomFilterIds((current) => toggleId(current, id))}
-              onResetFilters={() => {
-                setSubjectFilterIds([]);
-                setTeacherFilterIds([]);
-                setRoomFilterIds([]);
-              }}
-            />
+            {sidebarOpen ? (
+              <Sidebar
+                subjects={subjects}
+                teachers={teachers}
+                rooms={rooms}
+                selectedSubjects={subjectFilterIds}
+                selectedTeachers={teacherFilterIds}
+                selectedRooms={roomFilterIds}
+                onToggleSubject={(id) => setSubjectFilterIds((current) => toggleId(current, id))}
+                onToggleTeacher={(id) => setTeacherFilterIds((current) => toggleId(current, id))}
+                onToggleRoom={(id) => setRoomFilterIds((current) => toggleId(current, id))}
+                onResetFilters={() => {
+                  setSubjectFilterIds([]);
+                  setTeacherFilterIds([]);
+                  setRoomFilterIds([]);
+                }}
+              />
+            ) : null}
 
             <div className="min-w-0">
               {viewMode === "group" ? (

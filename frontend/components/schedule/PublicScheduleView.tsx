@@ -90,11 +90,21 @@ export default function PublicScheduleView({ weekStart, timeSlots, groups, entri
                       ) : (
                         <div className="flex min-h-[46px] flex-col gap-1">
                           {cellEntries.map((entry) => (
-                            <div key={entry.id} className="flex h-full flex-col">
-                              <div className="font-bold leading-snug">{entry.subject.name}</div>
+                            <div key={entry.id} className="flex h-full min-w-0 flex-col overflow-hidden">
+                              <div
+                                className="line-clamp-2 break-words font-bold leading-snug"
+                                title={entry.subject.name}
+                              >
+                                {entry.subject.name}
+                              </div>
                               <div className="text-[11px]">{LESSON_TYPE_LABEL[entry.lessonType]}</div>
-                              <div className="text-[11px] text-gray-700">{teacherName(entry)}</div>
-                              <div className="mt-auto text-right text-[11px] font-semibold">
+                              <div
+                                className="line-clamp-2 break-words text-[11px] text-gray-700"
+                                title={teacherName(entry)}
+                              >
+                                {teacherName(entry)}
+                              </div>
+                              <div className="mt-auto truncate text-right text-[11px] font-semibold" title={entry.room.number}>
                                 {entry.room.number}
                               </div>
                             </div>

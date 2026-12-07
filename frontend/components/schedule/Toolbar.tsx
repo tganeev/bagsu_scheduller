@@ -26,6 +26,8 @@ interface Props {
   onPublish: () => void;
   onClear: () => void;
   publishing: boolean;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
 }
 
 const MODES: { value: ScheduleViewMode; label: string }[] = [
@@ -52,6 +54,8 @@ export default function Toolbar({
   onPublish,
   onClear,
   publishing,
+  sidebarOpen,
+  onToggleSidebar,
 }: Props) {
   const router = useRouter();
 
@@ -156,6 +160,22 @@ export default function Toolbar({
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-pressed={sidebarOpen}
+            title={sidebarOpen ? "Скрыть панель фильтров" : "Показать панель фильтров"}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition ${
+              sidebarOpen
+                ? "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                : "border-gray-300 bg-gray-100 text-gray-400"
+            }`}
+          >
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+              <path d="M2.5 3.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v1.086a1 1 0 0 1-.293.707L12.5 9.5v5a1 1 0 0 1-.553.894l-3 1.5A1 1 0 0 1 7.5 16v-6.5L2.793 5.293A1 1 0 0 1 2.5 4.586V3.5Z" />
+            </svg>
+            Фильтр
+          </button>
           <Link
             href="/admin/generator"
             className="rounded-md border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"

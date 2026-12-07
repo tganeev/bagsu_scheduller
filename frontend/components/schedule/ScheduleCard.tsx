@@ -44,14 +44,17 @@ export default function ScheduleCard({ entry, editable, onEdit, onDelete }: Prop
       {...listeners}
       {...attributes}
       onDoubleClick={() => editable && onEdit?.(entry)}
-      className={`group relative flex h-full min-h-[78px] select-none flex-col rounded-md border border-gray-200 border-l-4 p-2 text-left shadow-sm transition ${
+      className={`group relative flex h-full min-h-[78px] select-none flex-col overflow-hidden rounded-md border border-gray-200 border-l-4 p-2 text-left shadow-sm transition ${
         TYPE_STYLES[entry.lessonType]
       } ${editable ? "cursor-grab active:cursor-grabbing" : ""} ${
         isDragging ? "opacity-40" : "opacity-100"
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="text-sm font-semibold leading-tight text-gray-900">
+        <div
+          className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-gray-900"
+          title={entry.subject.name}
+        >
           {entry.subject.name}
         </div>
         {entry.status === "DRAFT" && (
@@ -61,13 +64,17 @@ export default function ScheduleCard({ entry, editable, onEdit, onDelete }: Prop
         )}
       </div>
 
-      <div className="mt-1 text-xs text-gray-600">{shortTeacher(entry)}</div>
+      <div className="mt-1 line-clamp-2 min-w-0 break-words text-xs text-gray-600" title={shortTeacher(entry)}>
+        {shortTeacher(entry)}
+      </div>
 
       <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-        <span className="rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 ring-1 ring-gray-200">
+        <span className="shrink-0 rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 ring-1 ring-gray-200">
           {LESSON_TYPE_LABEL[entry.lessonType]}
         </span>
-        <span className="text-xs font-bold text-gray-800">ауд. {entry.room.number}</span>
+        <span className="min-w-0 truncate text-right text-xs font-bold text-gray-800" title={`ауд. ${entry.room.number}`}>
+          ауд. {entry.room.number}
+        </span>
       </div>
 
       {editable && (
