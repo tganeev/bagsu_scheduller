@@ -7,10 +7,7 @@ export default function HomePage() {
     <main className="min-h-screen p-6 bg-gray-50">
       <header className="max-w-6xl mx-auto mb-6 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Way of Learning</h1>
-          <p className="text-gray-600 mt-1">
-            Free English sessions — find a slot and join.
-          </p>
+          <h1 className="text-3xl font-bold">ИС «Расписание»</h1>
         </div>
         
         <ClientNavbar />

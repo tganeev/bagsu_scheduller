@@ -24,7 +24,7 @@ export default function AdminSidebar() {
     <aside className="w-full shrink-0 border-b border-gray-200 bg-slate-900 text-slate-100 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
       <div className="p-5">
         <Link href="/admin" className="block">
-          <div className="text-lg font-bold">Way of Learning</div>
+          <div className="text-lg font-bold">ИС «Расписание»</div>
           <div className="text-xs text-slate-400">Кабинет деканата</div>
         </Link>
       </div>
