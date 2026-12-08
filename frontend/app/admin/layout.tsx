@@ -5,19 +5,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import { clearAuthSession, useAuthUser } from "@/lib/authStorage";
+import { isStaffRole } from "@/lib/rbac";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const user = useAuthUser();
-  const isAdmin = user?.role === "ADMIN";
+  const isStaff = isStaffRole(user?.role);
 
   useEffect(() => {
-    if (user && !isAdmin) {
+    if (!user) return;
+    if (user.role === "TEACHER") {
+      router.replace("/teacher/dashboard");
+      return;
+    }
+    if (!isStaff) {
       router.replace("/login");
     }
-  }, [isAdmin, router, user]);
+  }, [isStaff, router, user]);
 
-  if (!isAdmin) {
+  if (!user || !isStaff) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 text-sm text-gray-500">
         Проверка доступа…
@@ -30,13 +36,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     router.push("/login");
   };
 
+  const roleTitle =
+    user.role === "ADMIN"
+      ? "администратора"
+      : user.role === "DEAN"
+        ? "декана"
+        : "диспетчера";
+
   return (
     <div className="min-h-screen bg-gray-100 lg:flex">
       <AdminSidebar />
       <div className="min-w-0 flex-1">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3">
           <div>
-            <div className="text-sm font-semibold text-gray-900">Личный кабинет администратора</div>
+            <div className="text-sm font-semibold text-gray-900">
+              Личный кабинет {roleTitle}
+            </div>
             <div className="text-xs text-gray-500">Управление расписанием и справочниками</div>
           </div>
           <div className="flex items-center gap-3">

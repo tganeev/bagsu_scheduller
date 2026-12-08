@@ -1,0 +1,28 @@
+package com.wol.backend.entity;
+
+public enum SystemSection {
+    DASHBOARD("Дашборд"),
+    TEACHERS("Преподаватели"),
+    GROUPS("Группы"),
+    SUBJECTS("Дисциплины"),
+    ROOMS("Аудитории"),
+    TIME_SLOTS("Временные слоты"),
+    CURRICULUM("Учебные планы"),
+    WORKLOAD("Нагрузка"),
+    GENERATOR("Генератор расписания"),
+    AI_ASSISTANT("AI Ассистент"),
+    SCHEDULE_BUILDER("Конструктор расписания"),
+    CONDUCTED_CONTROL("Управление проведением занятий"),
+    SETTINGS("Настройки"),
+    TEACHER_DASHBOARD("Кабинет преподавателя");
+
+    private final String label;
+
+    SystemSection(String label) {
+        this.label = label;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+}

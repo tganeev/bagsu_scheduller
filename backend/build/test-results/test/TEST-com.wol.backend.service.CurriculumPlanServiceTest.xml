@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.CurriculumPlanServiceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-08T15:28:43.873Z" hostname="kk-c6.ufa.21-school.ru" time="0.45">
+<testsuite name="com.wol.backend.service.CurriculumPlanServiceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-08T16:28:35.630Z" hostname="kk-c6.ufa.21-school.ru" time="1.049">
   <properties/>
-  <testcase name="importsExcelWithHeaderAliases()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.427"/>
-  <testcase name="importsNestedPrototypeJsonAndDerivesModule()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.009"/>
-  <system-out><![CDATA[2026-12-08T20:28:43.874+05:00  INFO 3071338 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-08T20:28:43.883+05:00  INFO 3071338 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
-2026-12-08T20:28:43.884+05:00  INFO 3071338 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-08T20:28:43.884+05:00  INFO 3071338 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+  <testcase name="importsExcelWithHeaderAliases()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="1.008"/>
+  <testcase name="importsNestedPrototypeJsonAndDerivesModule()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.014"/>
+  <system-out><![CDATA[2026-12-08T21:28:35.633+05:00  INFO 3090549 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T21:28:35.650+05:00  INFO 3090549 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+2026-12-08T21:28:35.652+05:00  INFO 3090549 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T21:28:35.653+05:00  INFO 3090549 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

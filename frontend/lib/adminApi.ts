@@ -15,6 +15,14 @@ import type {
   GroupProgressPayload,
   GroupProgressSummary,
 } from "@/types/groups";
+import type { ConductedLesson, ConductedStatus } from "@/types/conducted";
+import type {
+  RolePermissions,
+  RolePermissionsPayload,
+  RoleSummary,
+  UserPayload,
+  UserSummary,
+} from "@/types/rbac";
 
 export type TeacherPayload = Omit<Teacher, "id">;
 export type GroupPayload = Omit<Group, "id">;
@@ -92,6 +100,40 @@ export const adminApi = {
     fetchApi<void>(`/admin/groups/${id}`, { method: "DELETE" }),
   promoteGroup: (id: string) =>
     fetchApi<GroupProgressDetail>(`/admin/groups/${id}/promote`, { method: "PUT" }),
+
+  getUsers: () => fetchApi<UserSummary[]>("/admin/users"),
+  createUser: (payload: UserPayload) =>
+    fetchApi<UserSummary>("/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (id: string, payload: UserPayload) =>
+    fetchApi<UserSummary>(`/admin/users/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  getRoles: () => fetchApi<RoleSummary[]>("/admin/roles"),
+  getRolePermissions: (id: string) =>
+    fetchApi<RolePermissions>(`/admin/roles/${id}/permissions`),
+  updateRolePermissions: (id: string, payload: RolePermissionsPayload) =>
+    fetchApi<RolePermissions>(`/admin/roles/${id}/permissions`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  getConductedSchedule: (weekStart: string) =>
+    fetchApi<ConductedLesson[]>(
+      `/admin/conducted-schedule?weekStart=${encodeURIComponent(weekStart)}`,
+    ),
+  updateConductedStatus: (entryId: string, status: ConductedStatus) =>
+    fetchApi<ConductedLesson>(
+      `/admin/conducted-schedule/${entryId}/status`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      },
+    ),
 
   getGroups: () => fetchApi<Group[]>("/groups"),
   createGroup: (payload: GroupPayload) =>

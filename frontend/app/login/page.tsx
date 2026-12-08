@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setAuthSession } from "@/lib/authStorage";
+import { firstAllowedAdminPath } from "@/lib/rbac";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,12 +32,22 @@ export default function LoginPage() {
       }
 
       const data = await res.json();
-      setAuthSession({
-        token: data.token,
-        user: { name: data.name, email: data.email, role: data.role },
-      });
+      const user = {
+        name: data.name,
+        email: data.email,
+        role: data.role,
+        permissions: Array.isArray(data.permissions) ? data.permissions : [],
+        teacherId: data.teacherId ?? null,
+      };
+      setAuthSession({ token: data.token, user });
 
-      router.push(data.role === "ADMIN" ? "/admin" : "/");
+      if (data.role === "TEACHER") {
+        router.push("/teacher/dashboard");
+      } else if (["ADMIN", "DEAN", "SCHEDULER"].includes(data.role)) {
+        router.push(firstAllowedAdminPath(user));
+      } else {
+        router.push("/");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось войти");
     } finally {

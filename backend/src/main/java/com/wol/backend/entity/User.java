@@ -25,6 +25,14 @@ public class User {
     @Column(nullable = false)
     private UserRole role = UserRole.PEER; // По умолчанию - пир
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "role_id")
+    private Role roleInfo;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teacher_id")
+    private Teacher teacher;
+
     private String timezone = "UTC";
 
     @Column(nullable = false, updatable = false)
@@ -41,6 +49,10 @@ public class User {
     public void setName(String name) { this.name = name; }
     public UserRole getRole() { return role; }
     public void setRole(UserRole role) { this.role = role; }
+    public Role getRoleInfo() { return roleInfo; }
+    public void setRoleInfo(Role roleInfo) { this.roleInfo = roleInfo; }
+    public Teacher getTeacher() { return teacher; }
+    public void setTeacher(Teacher teacher) { this.teacher = teacher; }
     public String getTimezone() { return timezone; }
     public void setTimezone(String timezone) { this.timezone = timezone; }
     public OffsetDateTime getCreatedAt() { return createdAt; }

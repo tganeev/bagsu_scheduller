@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.wol.backend.RbacSecurityIntegrationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-08T16:28:23.480Z" hostname="kk-c6.ufa.21-school.ru" time="10.168">
+  <properties/>
+  <testcase name="seedsDemoRolesAndReturnsPermissions()" classname="com.wol.backend.RbacSecurityIntegrationTest" time="1.127"/>
+  <testcase name="appliesRoleBasedAccessToStaffEndpoints()" classname="com.wol.backend.RbacSecurityIntegrationTest" time="0.707"/>
+  <system-out><![CDATA[21:28:23.648 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.RbacSecurityIntegrationTest]: RbacSecurityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+21:28:23.763 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.RbacSecurityIntegrationTest
+21:28:23.837 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.wol.backend.RbacSecurityIntegrationTest]: RbacSecurityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+21:28:23.844 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.RbacSecurityIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-08T21:28:24.193+05:00  INFO 3090549 --- [    Test worker] c.w.backend.RbacSecurityIntegrationTest  : Starting RbacSecurityIntegrationTest using Java 21.0.6 with PID 3090549 (started by kindlyfr in /opt/goinfre/kindlyfr/Projects/bagsu_scheduller/backend)
+2026-12-08T21:28:24.195+05:00  INFO 3090549 --- [    Test worker] c.w.backend.RbacSecurityIntegrationTest  : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T21:28:25.032+05:00  INFO 3090549 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-08T21:28:25.135+05:00  INFO 3090549 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 90 ms. Found 14 JPA repository interfaces.
+2026-12-08T21:28:25.787+05:00  INFO 3090549 --- [    Test worker] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-08T21:28:25.854+05:00  INFO 3090549 --- [    Test worker] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-08T21:28:26.269+05:00  INFO 3090549 --- [    Test worker] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-08T21:28:26.294+05:00  INFO 3090549 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-08T21:28:26.413+05:00  INFO 3090549 --- [    Test worker] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
+2026-12-08T21:28:26.414+05:00  INFO 3090549 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-08T21:28:26.432+05:00  WARN 3090549 --- [    Test worker] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-08T21:28:26.448+05:00  INFO 3090549 --- [    Test worker] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:h2:mem:testdb]
+	Database driver: H2 JDBC Driver
+	Database dialect: H2Dialect
+	Database version: 2.4.240
+	Default catalog/schema: testdb/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: 100
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-08T21:28:27.531+05:00  INFO 3090549 --- [    Test worker] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T21:28:27.613+05:00  INFO 3090549 --- [    Test worker] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T21:28:27.683+05:00  INFO 3090549 --- [    Test worker] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-08T21:28:29.079+05:00  WARN 3090549 --- [    Test worker] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-08T21:28:29.155+05:00  INFO 3090549 --- [    Test worker] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userService
+2026-12-08T21:28:29.722+05:00  INFO 3090549 --- [    Test worker] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-08T21:28:29.722+05:00  INFO 3090549 --- [    Test worker] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-08T21:28:29.728+05:00  INFO 3090549 --- [    Test worker] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 5 ms
+2026-12-08T21:28:29.848+05:00  INFO 3090549 --- [    Test worker] c.w.backend.RbacSecurityIntegrationTest  : Started RbacSecurityIntegrationTest in 5.944 seconds (process running for 7.234)
+2026-12-08T21:28:31.298+05:00  INFO 3090549 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+]]></system-out>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (/opt/goinfre/kindlyfr/android/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy-agent/1.18.15/de6980bb799c25bb1fe9e6c434201299cb5e694e/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
+</testsuite>

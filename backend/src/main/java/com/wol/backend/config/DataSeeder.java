@@ -23,6 +23,7 @@ import com.wol.backend.service.ReferenceScheduleImporter;
 import com.wol.backend.service.ReferenceScheduleService;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -33,6 +34,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 @Component
+@Order(1)
 public class DataSeeder implements ApplicationRunner {
 
     private final UserRepository userRepository;
