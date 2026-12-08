@@ -1,9 +1,13 @@
 package com.wol.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.util.UUID;
@@ -21,6 +25,11 @@ public class Group {
     private Integer course;
     private String studyForm;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "curriculum_plan_id")
+    private CurriculumPlan curriculumPlan;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getName() { return name; }
@@ -31,4 +40,7 @@ public class Group {
     public void setCourse(Integer course) { this.course = course; }
     public String getStudyForm() { return studyForm; }
     public void setStudyForm(String studyForm) { this.studyForm = studyForm; }
+    @JsonIgnore
+    public CurriculumPlan getCurriculumPlan() { return curriculumPlan; }
+    public void setCurriculumPlan(CurriculumPlan curriculumPlan) { this.curriculumPlan = curriculumPlan; }
 }

@@ -10,6 +10,11 @@ import type {
   WorkloadItem,
 } from "@/types/admin";
 import type { Group, Room, Subject, Teacher, TimeSlot } from "@/types/schedule";
+import type {
+  GroupProgressDetail,
+  GroupProgressPayload,
+  GroupProgressSummary,
+} from "@/types/groups";
 
 export type TeacherPayload = Omit<Teacher, "id">;
 export type GroupPayload = Omit<Group, "id">;
@@ -70,6 +75,23 @@ export const adminApi = {
     fetchApi<Teacher>(`/teachers/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteTeacher: (id: string) =>
     fetchApi<void>(`/teachers/${id}`, { method: "DELETE" }),
+
+  getGroupProgressList: () => fetchApi<GroupProgressSummary[]>("/admin/groups"),
+  getGroupProgress: (id: string) => fetchApi<GroupProgressDetail>(`/admin/groups/${id}`),
+  createGroupProgress: (payload: GroupProgressPayload) =>
+    fetchApi<GroupProgressDetail>("/admin/groups", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateGroupProgress: (id: string, payload: GroupProgressPayload) =>
+    fetchApi<GroupProgressDetail>(`/admin/groups/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteGroupProgress: (id: string) =>
+    fetchApi<void>(`/admin/groups/${id}`, { method: "DELETE" }),
+  promoteGroup: (id: string) =>
+    fetchApi<GroupProgressDetail>(`/admin/groups/${id}/promote`, { method: "PUT" }),
 
   getGroups: () => fetchApi<Group[]>("/groups"),
   createGroup: (payload: GroupPayload) =>

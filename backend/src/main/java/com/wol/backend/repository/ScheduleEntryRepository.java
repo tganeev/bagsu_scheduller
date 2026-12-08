@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UUID> {
 
+    List<ScheduleEntry> findByGroupId(UUID groupId);
+
     List<ScheduleEntry> findByDateAndGroupIdOrderByTimeSlotPairNumberAsc(LocalDate date, UUID groupId);
 
     List<ScheduleEntry> findByDateBetweenAndGroupIdOrderByDateAscTimeSlotPairNumberAsc(

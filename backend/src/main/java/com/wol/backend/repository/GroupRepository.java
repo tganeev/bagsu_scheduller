@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GroupRepository extends JpaRepository<Group, UUID> {
+    List<Group> findAllByOrderByNameAsc();
+
     Optional<Group> findByName(String name);
 
     List<Group> findByFacultyOrderByNameAsc(String faculty);
