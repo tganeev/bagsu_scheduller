@@ -68,3 +68,73 @@ export interface CurriculumPayload {
   lectureHours: number;
   practiceHours: number;
 }
+
+export interface CurriculumPlanSummary {
+  id: string;
+  directionCode: string | null;
+  directionName: string;
+  profile: string | null;
+  educationForm: string;
+  year: number | null;
+  totalCredits: number;
+  itemCount: number;
+  credits: number;
+  totalHours: number;
+  lectureHours: number;
+  practiceHours: number;
+  selfStudyHours: number;
+}
+
+export interface CurriculumPlanItem {
+  id: string;
+  index: string | null;
+  subjectName: string;
+  department: string | null;
+  semester: number;
+  moduleType: string;
+  credits: number;
+  totalHours: number;
+  lectureHours: number;
+  practiceHours: number;
+  labHours: number;
+  selfStudyHours: number;
+  controlHours: number;
+  assessmentForm: string;
+}
+
+export interface CurriculumPlanDetail {
+  id: string;
+  directionCode: string | null;
+  directionName: string;
+  profile: string | null;
+  educationForm: string;
+  year: number | null;
+  totalCredits: number;
+  items: CurriculumPlanItem[];
+}
+
+export interface CurriculumPlanItemPayload {
+  index: string;
+  subjectName: string;
+  department: string;
+  semester: number;
+  moduleType: string;
+  credits: number;
+  totalHours: number;
+  lectureHours: number;
+  practiceHours: number;
+  labHours: number;
+  selfStudyHours: number;
+  controlHours: number;
+  assessmentForm: string;
+}
+
+export interface CurriculumPlanPayload {
+  directionCode: string;
+  directionName: string;
+  profile: string;
+  educationForm: string;
+  year: number;
+  totalCredits: number;
+  items: CurriculumPlanItemPayload[];
+}

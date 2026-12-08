@@ -1,412 +1,290 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { Plus, Upload } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
-import type { CurriculumItem } from "@/types/admin";
+import { itemToPayload } from "@/lib/curriculum";
+import type {
+  CurriculumPlanDetail,
+  CurriculumPlanItemPayload,
+  CurriculumPlanPayload,
+} from "@/types/admin";
+import PlanCard from "@/components/curriculum/PlanCard";
+import PlanMetaModal from "@/components/curriculum/PlanMetaModal";
+import PlanItemModal from "@/components/curriculum/PlanItemModal";
 
-const schema = z
-  .object({
-    subjectId: z.string().min(1, "Выберите дисциплину"),
-    totalHours: z.number().int().min(1, "Укажите общее количество часов"),
-    lectureHours: z.number().int().min(0),
-    practiceHours: z.number().int().min(0),
-  })
-  .refine((values) => values.lectureHours + values.practiceHours <= values.totalHours, {
-    message: "Лекции и практики не могут превышать общее количество часов",
-    path: ["totalHours"],
-  });
+type MetaModalState = { mode: "create" } | { mode: "edit"; plan: CurriculumPlanDetail };
 
-type FormValues = z.infer<typeof schema>;
+const PLAN_QUERY_KEY = ["admin", "curriculum-plans"] as const;
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export default function CurriculumPage() {
   const queryClient = useQueryClient();
-  const [groupId, setGroupId] = useState("");
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<CurriculumItem | null>(null);
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [error, setError] = useState("");
+  const [metaModal, setMetaModal] = useState<MetaModalState | null>(null);
+  const [itemPlan, setItemPlan] = useState<CurriculumPlanDetail | null>(null);
+  const [formError, setFormError] = useState("");
+  const [importError, setImportError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: adminApi.getGroups });
-  const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: adminApi.getSubjects });
-  const groups = groupsQuery.data ?? [];
-  const subjects = subjectsQuery.data ?? [];
-  const activeGroupId = groupId || groups[0]?.id || "";
-
-  const curriculumQuery = useQuery({
-    queryKey: ["admin", "curriculum", activeGroupId],
-    queryFn: () => adminApi.getCurriculum(activeGroupId),
-    enabled: Boolean(activeGroupId),
+  const plansQuery = useQuery({
+    queryKey: PLAN_QUERY_KEY,
+    queryFn: adminApi.getCurriculumPlans,
   });
-  const items = curriculumQuery.data?.items ?? [];
+  const plans = plansQuery.data ?? [];
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { subjectId: "", totalHours: 36, lectureHours: 18, practiceHours: 18 },
-  });
+  const invalidatePlans = async (id?: string) => {
+    await queryClient.invalidateQueries({ queryKey: PLAN_QUERY_KEY });
+    if (id) {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "curriculum-plan", id] });
+    }
+  };
 
   const createMutation = useMutation({
-    mutationFn: (values: FormValues) =>
-      adminApi.createCurriculum({ groupId: activeGroupId, ...values }),
+    mutationFn: (payload: CurriculumPlanPayload) => adminApi.createCurriculumPlan(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["admin", "curriculum", activeGroupId] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "dashboard-stats"] });
-      setOpen(false);
-      setError("");
+      await invalidatePlans();
+      setMetaModal(null);
+      setFormError("");
+      setNotice("Учебный план создан.");
     },
-    onError: (mutationError) => {
-      setError(mutationError instanceof Error ? mutationError.message : "Не удалось сохранить план");
-    },
+    onError: (error) => setFormError(messageOf(error, "Не удалось создать учебный план")),
   });
 
   const updateMutation = useMutation({
-    mutationFn: (values: FormValues) =>
-      adminApi.updateCurriculum(editing?.id ?? "", { groupId: activeGroupId, ...values }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["admin", "curriculum", activeGroupId] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "dashboard-stats"] });
-      setOpen(false);
-      setEditing(null);
-      setError("");
+    mutationFn: ({ id, payload }: { id: string; payload: CurriculumPlanPayload }) =>
+      adminApi.updateCurriculumPlan(id, payload),
+    onSuccess: async (_result, variables) => {
+      await invalidatePlans(variables.id);
+      setMetaModal(null);
+      setFormError("");
+      setNotice("Изменения сохранены.");
     },
-    onError: (mutationError) => {
-      setError(mutationError instanceof Error ? mutationError.message : "Не удалось сохранить план");
-    },
+    onError: (error) => setFormError(messageOf(error, "Не удалось сохранить учебный план")),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => adminApi.deleteCurriculum(id),
+    mutationFn: (id: string) => adminApi.deleteCurriculumPlan(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["admin", "curriculum", activeGroupId] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "dashboard-stats"] });
+      await invalidatePlans();
+      setMetaModal(null);
+      setFormError("");
+      setNotice("Учебный план удалён.");
+    },
+    onError: (error) => setFormError(messageOf(error, "Не удалось удалить учебный план")),
+  });
+
+  const addItemMutation = useMutation({
+    mutationFn: ({
+      plan,
+      item,
+    }: {
+      plan: CurriculumPlanDetail;
+      item: CurriculumPlanItemPayload;
+    }) =>
+      adminApi.updateCurriculumPlan(plan.id, {
+        directionCode: plan.directionCode ?? "",
+        directionName: plan.directionName,
+        profile: plan.profile ?? "",
+        educationForm: plan.educationForm,
+        year: plan.year ?? new Date().getFullYear(),
+        totalCredits: plan.totalCredits,
+        items: [...plan.items.map(itemToPayload), item],
+      }),
+    onSuccess: async (_result, variables) => {
+      await invalidatePlans(variables.plan.id);
+      setItemPlan(null);
+      setFormError("");
+      setNotice("Дисциплина добавлена в учебный план.");
+    },
+    onError: (error) => setFormError(messageOf(error, "Не удалось добавить дисциплину")),
+  });
+
+  const importMutation = useMutation({
+    mutationFn: (file: File) => adminApi.importCurriculumPlanFile(file),
+    onSuccess: async (result) => {
+      await invalidatePlans();
+      setImportError("");
+      setNotice(
+        result.length === 1
+          ? "Учебный план импортирован."
+          : `Импортировано учебных планов: ${result.length}.`,
+      );
+    },
+    onError: (error) => {
+      setNotice("");
+      setImportError(messageOf(error, "Не удалось импортировать учебный план"));
     },
   });
 
-  const usedSubjectIds = new Set(items.map((item) => item.subjectId));
+  const handleImport = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setImportError("");
+    setNotice("");
+    importMutation.mutate(file);
+  };
 
   const openCreate = () => {
-    setEditing(null);
-    setError("");
-    form.reset({ subjectId: "", totalHours: 36, lectureHours: 18, practiceHours: 18 });
-    setOpen(true);
+    setFormError("");
+    setMetaModal({ mode: "create" });
   };
 
-  const openEdit = (item: CurriculumItem) => {
-    setEditing(item);
-    setError("");
-    form.reset({
-      subjectId: item.subjectId,
-      totalHours: item.totalHours,
-      lectureHours: item.lectureHours,
-      practiceHours: item.practiceHours,
-    });
-    setOpen(true);
+  const openEdit = (plan: CurriculumPlanDetail) => {
+    setFormError("");
+    setMetaModal({ mode: "edit", plan });
   };
 
-  const handleDelete = (item: CurriculumItem) => {
-    if (window.confirm("Удалить дисциплину из учебного плана?")) {
-      deleteMutation.mutate(item.id);
-    }
+  const openAddItem = (plan: CurriculumPlanDetail) => {
+    setFormError("");
+    setItemPlan(plan);
   };
 
-  const columns: ColumnDef<CurriculumItem>[] = [
-    { accessorKey: "subjectName", header: "Дисциплина" },
-    { accessorKey: "totalHours", header: "Всего" },
-    { accessorKey: "lectureHours", header: "План (ЛК)" },
-    { accessorKey: "practiceHours", header: "План (ПЗ)" },
-    { accessorKey: "actualLectureHours", header: "Факт (ЛК)" },
-    { accessorKey: "actualPracticeHours", header: "Факт (ПЗ)" },
-    {
-      id: "completion",
-      header: "Выполнение",
-      cell: ({ row }) => {
-        const item = row.original;
-        const percent = item.totalHours === 0 ? 0 : (item.actualTotalHours / item.totalHours) * 100;
-        const isOver = item.actualTotalHours > item.totalHours;
-        const isDone = item.actualTotalHours >= item.totalHours;
-        const barClass = isOver
-          ? "bg-red-500"
-          : isDone
-            ? "bg-green-500"
-            : percent >= 60
-              ? "bg-yellow-400"
-              : "bg-orange-400";
-        const textClass = isOver
-          ? "text-red-600"
-          : isDone
-            ? "text-green-700"
-            : "text-yellow-700";
-        return (
-          <div className="min-w-[150px]">
-            <div className="mb-1 flex justify-between text-xs">
-              <span className={textClass}>
-                {item.actualTotalHours} / {item.totalHours} ч.
-              </span>
-              <span className={textClass}>{Math.round(percent)}%</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded bg-gray-200">
-              <div
-                className={`h-full ${barClass}`}
-                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-              />
-            </div>
-            {isOver ? <div className="mt-1 text-xs text-red-600">Перебор</div> : null}
-          </div>
-        );
-      },
-    },
-    {
-      id: "actions",
-      header: "Действия",
-      enableSorting: false,
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openEdit(row.original)}
-            className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
-          >
-            Изменить
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDelete(row.original)}
-            className="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-          >
-            Удалить
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  const table = useReactTable({
-    data: items,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
-
-  const submit = form.handleSubmit((values) => {
-    setError("");
-    if (editing) {
-      updateMutation.mutate(values);
+  const handleMetaSubmit = (payload: CurriculumPlanPayload) => {
+    setFormError("");
+    if (metaModal?.mode === "edit") {
+      updateMutation.mutate({ id: metaModal.plan.id, payload });
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(payload);
     }
-  });
+  };
 
-  const availableSubjects = editing
-    ? subjects
-    : subjects.filter((subject) => !usedSubjectIds.has(subject.id));
+  const handleDeletePlan = () => {
+    if (metaModal?.mode !== "edit") return;
+    setFormError("");
+    deleteMutation.mutate(metaModal.plan.id);
+  };
+
+  const defaultSemester = itemPlan
+    ? Math.max(0, ...itemPlan.items.map((item) => item.semester)) + 1
+    : 1;
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <div className="rounded-lg border border-gray-300 bg-white p-4 shadow-sm">
-          <h1 className="text-2xl font-bold text-gray-900">Учебные планы</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Плановая нагрузка по группе и фактическое выполнение из расписания.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-4 lg:flex-row">
-          <div className="w-full rounded-lg border border-gray-300 bg-white p-4 shadow-sm lg:w-72">
-            <label className="block text-sm font-medium text-gray-700">
-              Группа
-              <select
-                value={activeGroupId}
-                onChange={(event) => setGroupId(event.target.value)}
-                className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+    <div className="min-h-[calc(100vh-64px)] bg-[#f8f9fa] p-4 md:p-6">
+      <div className="mx-auto max-w-[1200px]">
+        <header className="mb-4 rounded-[10px] border border-[#e5e7eb] bg-white px-5 py-5 shadow-sm md:px-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-bold text-[#1f2937]">Учебные планы</h1>
+              <p className="mt-1 text-[13px] text-[#6b7280]">
+                Библиотека планов: дисциплины, семестры и объём нагрузки.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-[7px] text-sm hover:bg-[#f9fafb]">
+                <Upload size={15} />
+                <span>{importMutation.isPending ? "Импорт…" : "Импортировать"}</span>
+                <input
+                  type="file"
+                  accept=".json,.xlsx,.xls"
+                  className="sr-only"
+                  onChange={handleImport}
+                  disabled={importMutation.isPending}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={openCreate}
+                className="flex items-center gap-2 rounded-lg border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[7px] text-sm font-medium text-white hover:bg-[#2563eb]"
               >
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <Plus size={15} />
+                <span>Добавить план</span>
+              </button>
+            </div>
+          </div>
+
+          <p className="mt-3 text-xs text-[#9ca3af]">
+            Поддерживаются файлы JSON, XLSX и XLS. Для Excel используется шаблон с
+            колонками «Индекс», «Дисциплина», «Семестр», «З.е.» и часами нагрузки.
+          </p>
+
+          {importError ? (
+            <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {importError}
+            </div>
+          ) : null}
+          {notice ? (
+            <div className="mt-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+              {notice}
+            </div>
+          ) : null}
+        </header>
+
+        {plansQuery.isPending ? (
+          <div className="rounded-[10px] border border-[#e5e7eb] bg-white px-8 py-10 text-center text-sm text-[#6b7280] shadow-sm">
+            Загрузка учебных планов…
+          </div>
+        ) : plansQuery.isError ? (
+          <div className="rounded-[10px] border border-red-200 bg-white px-8 py-10 text-center text-sm text-red-600 shadow-sm">
+            {messageOf(plansQuery.error, "Не удалось загрузить учебные планы")}
+          </div>
+        ) : plans.length === 0 ? (
+          <div className="rounded-[10px] border border-dashed border-[#d1d5db] bg-white px-8 py-12 text-center shadow-sm">
+            <div className="text-base font-semibold text-[#1f2937]">
+              Учебные планы пока не добавлены
+            </div>
+            <p className="mt-1 text-sm text-[#6b7280]">
+              Импортируйте готовый план из JSON или Excel либо создайте новый вручную.
+            </p>
             <button
               type="button"
               onClick={openCreate}
-              disabled={!activeGroupId || availableSubjects.length === 0}
-              className="mt-4 w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="mt-4 rounded-lg bg-[#3b82f6] px-4 py-2 text-sm font-medium text-white hover:bg-[#2563eb]"
             >
-              Добавить дисциплину в план
+              Создать учебный план
             </button>
-            {availableSubjects.length === 0 && subjects.length > 0 ? (
-              <p className="mt-2 text-xs text-gray-500">Все дисциплины уже добавлены в план.</p>
-            ) : null}
           </div>
-
-          <div className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-gray-300 bg-white shadow-sm">
-            <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <th key={header.id} className="px-4 py-3 font-medium">
-                        {header.isPlaceholder ? null : (
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className={header.column.getCanSort() ? "hover:text-gray-800" : ""}
-                          >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            {header.column.getIsSorted() === "asc"
-                              ? " ↑"
-                              : header.column.getIsSorted() === "desc"
-                                ? " ↓"
-                                : ""}
-                          </button>
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {!activeGroupId || curriculumQuery.isPending ? (
-                  <tr>
-                    <td colSpan={columns.length} className="px-4 py-10 text-center text-gray-500">
-                      Загрузка…
-                    </td>
-                  </tr>
-                ) : curriculumQuery.isError ? (
-                  <tr>
-                    <td colSpan={columns.length} className="px-4 py-10 text-center text-red-600">
-                      {curriculumQuery.error instanceof Error
-                        ? curriculumQuery.error.message
-                        : "Ошибка загрузки"}
-                    </td>
-                  </tr>
-                ) : table.getRowModel().rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={columns.length} className="px-4 py-10 text-center text-gray-500">
-                      В учебном плане пока нет дисциплин
-                    </td>
-                  </tr>
-                ) : (
-                  table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-gray-50">
-                      {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-4 py-3 text-gray-700">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+        ) : (
+          <div className="space-y-4">
+            {plans.map((plan, index) => (
+              <PlanCard
+                key={plan.id}
+                summary={plan}
+                defaultOpen={index === 0}
+                onAddItem={openAddItem}
+                onEditPlan={openEdit}
+              />
+            ))}
           </div>
-        </div>
+        )}
       </div>
 
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">
-                  {editing ? "Редактирование дисциплины" : "Дисциплина в учебном плане"}
-                </h2>
-                <p className="text-sm text-gray-500">{curriculumQuery.data?.groupName}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="text-xl leading-none text-gray-400 hover:text-gray-700"
-                aria-label="Закрыть"
-              >
-                ×
-              </button>
-            </div>
+      {metaModal ? (
+        <PlanMetaModal
+          key={`${metaModal.mode}-${metaModal.mode === "edit" ? metaModal.plan.id : "new"}`}
+          mode={metaModal.mode}
+          plan={metaModal.mode === "edit" ? metaModal.plan : undefined}
+          onClose={() => {
+            setMetaModal(null);
+            setFormError("");
+          }}
+          onSubmit={handleMetaSubmit}
+          onDelete={metaModal.mode === "edit" ? handleDeletePlan : undefined}
+          isSaving={createMutation.isPending || updateMutation.isPending}
+          isDeleting={deleteMutation.isPending}
+          error={formError}
+        />
+      ) : null}
 
-            <form onSubmit={submit} className="space-y-4">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-gray-700">Дисциплина</span>
-                <select
-                  {...form.register("subjectId")}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="">Выберите дисциплину</option>
-                  {availableSubjects.map((subject) => (
-                    <option key={subject.id} value={subject.id}>
-                      {subject.name}
-                    </option>
-                  ))}
-                </select>
-                {form.formState.errors.subjectId ? (
-                  <span className="mt-1 block text-xs text-red-600">
-                    {form.formState.errors.subjectId.message}
-                  </span>
-                ) : null}
-              </label>
-
-              {(
-                [
-                  ["totalHours", "Всего часов"],
-                  ["lectureHours", "Лекции (ЛК)"],
-                  ["practiceHours", "Практики (ПЗ)"],
-                ] as const
-              ).map(([name, label]) => (
-                <label key={name} className="block">
-                  <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    {...form.register(name, { valueAsNumber: true })}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-                  {form.formState.errors[name] ? (
-                    <span className="mt-1 block text-xs text-red-600">
-                      {form.formState.errors[name]?.message}
-                    </span>
-                  ) : null}
-                </label>
-              ))}
-
-              {error ? (
-                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  {error}
-                </div>
-              ) : null}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                >
-                  Отмена
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {createMutation.isPending || updateMutation.isPending
-                    ? "Сохранение…"
-                    : "Сохранить"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {itemPlan ? (
+        <PlanItemModal
+          planTitle={`${itemPlan.directionCode ? `${itemPlan.directionCode} · ` : ""}${itemPlan.directionName}`}
+          defaultSemester={defaultSemester}
+          onClose={() => {
+            setItemPlan(null);
+            setFormError("");
+          }}
+          onSubmit={(item) => {
+            setFormError("");
+            addItemMutation.mutate({ plan: itemPlan, item });
+          }}
+          isSaving={addItemMutation.isPending}
+          error={formError}
+        />
       ) : null}
     </div>
   );

@@ -2,6 +2,9 @@ import { fetchApi } from "@/lib/api";
 import type {
   CurriculumItem,
   CurriculumPayload,
+  CurriculumPlanDetail,
+  CurriculumPlanPayload,
+  CurriculumPlanSummary,
   CurriculumResponse,
   DashboardStats,
   WorkloadItem,
@@ -33,6 +36,32 @@ export const adminApi = {
     fetchApi<void>(`/admin/curriculum/${id}`, { method: "DELETE" }),
   generateMockData: () =>
     fetchApi<{ message: string }>("/admin/generate-mock-data", { method: "POST" }),
+
+  getCurriculumPlans: () =>
+    fetchApi<CurriculumPlanSummary[]>("/admin/curriculums"),
+  getCurriculumPlan: (id: string) =>
+    fetchApi<CurriculumPlanDetail>(`/admin/curriculums/${id}`),
+  createCurriculumPlan: (payload: CurriculumPlanPayload) =>
+    fetchApi<CurriculumPlanSummary>("/admin/curriculums", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateCurriculumPlan: (id: string, payload: CurriculumPlanPayload) =>
+    fetchApi<CurriculumPlanSummary>(`/admin/curriculums/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteCurriculumPlan: (id: string) =>
+    fetchApi<void>(`/admin/curriculums/${id}`, { method: "DELETE" }),
+  importCurriculumPlanFile: (file: File, curriculumId?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    const query = curriculumId ? `?curriculumId=${encodeURIComponent(curriculumId)}` : "";
+    return fetchApi<CurriculumPlanSummary[]>(`/admin/curriculums/import${query}`, {
+      method: "POST",
+      body: form,
+    });
+  },
 
   getTeachers: () => fetchApi<Teacher[]>("/teachers"),
   createTeacher: (payload: TeacherPayload) =>

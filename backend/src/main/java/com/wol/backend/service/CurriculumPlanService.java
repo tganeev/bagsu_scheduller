@@ -1,0 +1,438 @@
+package com.wol.backend.service;
+
+import com.wol.backend.dto.curriculum.CurriculumPlanDetail;
+import com.wol.backend.dto.curriculum.CurriculumPlanItemDto;
+import com.wol.backend.dto.curriculum.CurriculumPlanItemRequest;
+import com.wol.backend.dto.curriculum.CurriculumPlanRequest;
+import com.wol.backend.dto.curriculum.CurriculumPlanSummary;
+import com.wol.backend.entity.CurriculumPlan;
+import com.wol.backend.entity.CurriculumPlanItem;
+import com.wol.backend.exception.NotFoundException;
+import com.wol.backend.repository.CurriculumPlanRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Year;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class CurriculumPlanService {
+
+    private final CurriculumPlanRepository repository;
+    private final ObjectMapper objectMapper;
+    private final CurriculumExcelParser excelParser;
+
+    public CurriculumPlanService(CurriculumPlanRepository repository,
+                                 ObjectMapper objectMapper,
+                                 CurriculumExcelParser excelParser) {
+        this.repository = repository;
+        this.objectMapper = objectMapper;
+        this.excelParser = excelParser;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CurriculumPlanSummary> list() {
+        return repository.findAllByOrderByYearDescDirectionCodeAsc().stream()
+                .map(this::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CurriculumPlanDetail get(UUID id) {
+        return toDetail(find(id));
+    }
+
+    @Transactional
+    public CurriculumPlanSummary create(CurriculumPlanRequest request) {
+        CurriculumPlan plan = new CurriculumPlan();
+        applyMetadata(plan, request.directionCode(), request.directionName(), request.profile(),
+                request.educationForm(), request.year(), request.totalCredits());
+        replaceItems(plan, request.items() == null ? List.of() : request.items());
+        applyDefaultTotalCredits(plan);
+        return toSummary(repository.save(plan));
+    }
+
+    @Transactional
+    public CurriculumPlanSummary update(UUID id, CurriculumPlanRequest request) {
+        CurriculumPlan plan = find(id);
+        applyMetadata(plan, request.directionCode(), request.directionName(), request.profile(),
+                request.educationForm(), request.year(), request.totalCredits());
+        replaceItems(plan, request.items() == null ? List.of() : request.items());
+        applyDefaultTotalCredits(plan);
+        return toSummary(repository.save(plan));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        repository.delete(find(id));
+    }
+
+    @Transactional
+    public List<CurriculumPlanSummary> importJson(String json, UUID targetId) {
+        try {
+            return importNode(objectMapper.readTree(json), targetId);
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("Не удалось разобрать JSON учебного плана: " + exception.getMessage());
+        }
+    }
+
+    @Transactional
+    public List<CurriculumPlanSummary> importFile(MultipartFile file, UUID targetId) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Файл не выбран");
+        }
+        String name = Optional.ofNullable(file.getOriginalFilename()).orElse("").toLowerCase(Locale.ROOT);
+        if (name.endsWith(".json")) {
+            try (InputStream input = file.getInputStream()) {
+                return importNode(objectMapper.readTree(input), targetId);
+            } catch (IOException exception) {
+                throw new IllegalArgumentException("Не удалось прочитать JSON: " + exception.getMessage());
+            } catch (RuntimeException exception) {
+                throw new IllegalArgumentException("Не удалось разобрать JSON учебного плана: " + exception.getMessage());
+            }
+        }
+        if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+            List<CurriculumPlanItemRequest> items = excelParser.parse(file);
+            if (items.isEmpty()) {
+                throw new IllegalArgumentException("В Excel-файле не найдено ни одной дисциплины");
+            }
+            CurriculumPlan plan = targetId == null ? null : find(targetId);
+            if (plan == null) {
+                plan = new CurriculumPlan();
+                plan.setDirectionName("Импортированный учебный план");
+                plan.setEducationForm("Очная");
+                plan.setYear(Year.now().getValue());
+            }
+            replaceItems(plan, items);
+            applyDefaultTotalCredits(plan);
+            return List.of(toSummary(repository.save(plan)));
+        }
+        throw new IllegalArgumentException("Поддерживаются файлы .json, .xlsx и .xls");
+    }
+
+    @Transactional
+    public List<CurriculumPlanSummary> importNode(JsonNode root, UUID targetId) {
+        List<JsonNode> planNodes = collectPlanNodes(root);
+        if (planNodes.isEmpty()) {
+            throw new IllegalArgumentException("В файле не найден учебный план");
+        }
+        if (targetId != null && planNodes.size() > 1) {
+            throw new IllegalArgumentException("Для обновления одного плана ожидается один объект плана");
+        }
+
+        List<CurriculumPlanSummary> result = new ArrayList<>();
+        for (JsonNode node : planNodes) {
+            PlanData data = parsePlan(node);
+            if (data.items().isEmpty()) {
+                throw new IllegalArgumentException("В учебном плане не найдено ни одной дисциплины");
+            }
+            CurriculumPlan plan = targetId != null
+                    ? find(targetId)
+                    : findMatching(data).orElseGet(CurriculumPlan::new);
+            applyMetadata(plan, data.directionCode(), data.directionName(), data.profile(),
+                    data.educationForm(), data.year(), data.totalCredits());
+            replaceItems(plan, data.items());
+            applyDefaultTotalCredits(plan);
+            result.add(toSummary(repository.save(plan)));
+        }
+        return result;
+    }
+
+    private Optional<CurriculumPlan> findMatching(PlanData data) {
+        if (data.directionCode() == null || data.directionName() == null || data.year() == null) {
+            return Optional.empty();
+        }
+        return repository.findByDirectionCodeAndDirectionNameAndProfileAndYear(
+                data.directionCode(), data.directionName(), data.profile(), data.year());
+    }
+
+    private List<JsonNode> collectPlanNodes(JsonNode root) {
+        if (root == null || root.isNull()) {
+            return List.of();
+        }
+        if (root.isArray()) {
+            List<JsonNode> result = new ArrayList<>();
+            for (JsonNode node : root) result.add(node);
+            return result;
+        }
+        for (String field : List.of("curriculums", "plans", "studyPlans")) {
+            JsonNode array = root.get(field);
+            if (array != null && array.isArray()) {
+                List<JsonNode> result = new ArrayList<>();
+                for (JsonNode node : array) result.add(node);
+                return result;
+            }
+        }
+        JsonNode plan = root.get("plan");
+        if (plan != null && plan.isObject()) {
+            return List.of(plan);
+        }
+        return List.of(root);
+    }
+
+    private PlanData parsePlan(JsonNode root) {
+        String directionCode = firstText(root, "directionCode", "code", "direction_code");
+        String directionName = firstText(root, "directionName", "name", "direction_name");
+        String profile = firstText(root, "profile");
+        String educationForm = firstText(root, "educationForm", "education_form");
+        Integer year = firstInt(root, "year", "admissionYear");
+        Integer totalCredits = firstInt(root, "totalCredits", "total_credits");
+
+        List<CurriculumPlanItemRequest> items = new ArrayList<>();
+        JsonNode directItems = root.get("items");
+        if (directItems != null && directItems.isArray()) {
+            for (JsonNode item : directItems) {
+                items.add(parseItem(item, firstInt(item, "semester")));
+            }
+        } else {
+            JsonNode semesters = root.get("semesters");
+            if (semesters != null && semesters.isObject()) {
+                parseSemesterMap(semesters, items);
+            }
+            JsonNode courses = root.get("courses");
+            if (courses != null && courses.isObject()) {
+                for (Map.Entry<String, JsonNode> course : courses.properties()) {
+                    JsonNode courseNode = course.getValue();
+                    if (courseNode == null || courseNode.isNull()) continue;
+                    JsonNode courseSemesters = courseNode.get("semesters");
+                    if (courseSemesters != null && courseSemesters.isObject()) {
+                        parseSemesterMap(courseSemesters, items);
+                    } else if (courseNode.isObject()) {
+                        parseSemesterMap(courseNode, items);
+                    } else if (courseNode.isArray()) {
+                        for (JsonNode item : courseNode) {
+                            items.add(parseItem(item, firstInt(item, "semester")));
+                        }
+                    }
+                }
+            }
+        }
+        return new PlanData(directionCode, directionName, profile, educationForm, year, totalCredits, items);
+    }
+
+    private void parseSemesterMap(JsonNode semesters, List<CurriculumPlanItemRequest> items) {
+        for (Map.Entry<String, JsonNode> semester : semesters.properties()) {
+            int semesterNumber = parseInt(semester.getKey(), 0);
+            JsonNode node = semester.getValue();
+            if (node == null || node.isNull()) continue;
+            if (node.isArray()) {
+                for (JsonNode item : node) {
+                    items.add(parseItem(item, semesterNumber > 0 ? semesterNumber : null));
+                }
+            } else if (node.isObject()) {
+                items.add(parseItem(node, semesterNumber > 0 ? semesterNumber : null));
+            }
+        }
+    }
+
+    private CurriculumPlanItemRequest parseItem(JsonNode node, Integer semesterFallback) {
+        String index = firstText(node, "index", "itemIndex", "code");
+        String subject = firstText(node, "subjectName", "subject", "name", "discipline");
+        String department = firstText(node, "department", "chair");
+        Integer semester = firstInt(node, "semester");
+        if (semester == null) semester = semesterFallback;
+        String module = firstText(node, "moduleType", "module");
+        Integer credits = firstInt(node, "credits", "credit");
+        Integer totalHours = firstInt(node, "totalHours", "total");
+        Integer lectureHours = firstInt(node, "lectureHours", "lectures");
+        Integer practiceHours = firstInt(node, "practiceHours", "practice");
+        Integer labHours = firstInt(node, "labHours", "lab");
+        Integer selfStudyHours = firstInt(node, "selfStudyHours", "selfStudy");
+        Integer controlHours = firstInt(node, "controlHours", "control");
+        String assessment = firstText(node, "assessmentForm", "assessment");
+        return new CurriculumPlanItemRequest(index, subject, department, semester, module, credits,
+                totalHours, lectureHours, practiceHours, labHours, selfStudyHours, controlHours, assessment);
+    }
+
+    private void replaceItems(CurriculumPlan plan, List<CurriculumPlanItemRequest> requests) {
+        plan.clearItems();
+        for (CurriculumPlanItemRequest request : requests) {
+            if (request == null) continue;
+            CurriculumPlanItem item = new CurriculumPlanItem();
+            item.setItemIndex(clean(request.index()));
+            item.setSubjectName(defaultText(request.subjectName(), "Без названия"));
+            item.setDepartment(clean(request.department()));
+            item.setSemester(Math.max(1, safe(request.semester(), 1)));
+            item.setModuleType(moduleType(request.moduleType(), request.index()));
+            item.setCredits(safe(request.credits(), 0));
+            item.setTotalHours(safe(request.totalHours(), 0));
+            item.setLectureHours(safe(request.lectureHours(), 0));
+            item.setPracticeHours(safe(request.practiceHours(), 0));
+            item.setLabHours(safe(request.labHours(), 0));
+            item.setSelfStudyHours(safe(request.selfStudyHours(), 0));
+            item.setControlHours(safe(request.controlHours(), 0));
+            item.setAssessmentForm(defaultText(request.assessmentForm(), "Зачет"));
+            plan.addItem(item);
+        }
+    }
+
+    private void applyMetadata(CurriculumPlan plan, String directionCode, String directionName,
+                               String profile, String educationForm, Integer year, Integer totalCredits) {
+        if (directionCode != null) plan.setDirectionCode(clean(directionCode));
+        if (directionName != null) plan.setDirectionName(defaultText(directionName, "Без названия"));
+        if (profile != null) plan.setProfile(clean(profile));
+        if (educationForm != null) plan.setEducationForm(defaultText(educationForm, "Очная"));
+        if (year != null) plan.setYear(year);
+        if (totalCredits != null) plan.setTotalCredits(totalCredits);
+        if (plan.getDirectionName() == null) plan.setDirectionName("Без названия");
+        if (plan.getEducationForm() == null) plan.setEducationForm("Очная");
+    }
+
+    private void applyDefaultTotalCredits(CurriculumPlan plan) {
+        if (plan.getTotalCredits() == null || plan.getTotalCredits() <= 0) {
+            plan.setTotalCredits(plan.getItems().stream().mapToInt(item -> safe(item.getCredits(), 0)).sum());
+        }
+    }
+
+    private CurriculumPlan find(UUID id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Учебный план не найден"));
+    }
+
+    private CurriculumPlanSummary toSummary(CurriculumPlan plan) {
+        List<CurriculumPlanItem> items = plan.getItems();
+        return new CurriculumPlanSummary(
+                plan.getId(),
+                plan.getDirectionCode(),
+                plan.getDirectionName(),
+                plan.getProfile(),
+                plan.getEducationForm(),
+                plan.getYear(),
+                plan.getTotalCredits(),
+                items.size(),
+                sum(items, CurriculumPlanItem::getCredits),
+                sum(items, CurriculumPlanItem::getTotalHours),
+                sum(items, CurriculumPlanItem::getLectureHours),
+                sum(items, CurriculumPlanItem::getPracticeHours) + sum(items, CurriculumPlanItem::getLabHours),
+                sum(items, CurriculumPlanItem::getSelfStudyHours)
+        );
+    }
+
+    private CurriculumPlanDetail toDetail(CurriculumPlan plan) {
+        List<CurriculumPlanItemDto> items = plan.getItems().stream()
+                .map(item -> new CurriculumPlanItemDto(
+                        item.getId(),
+                        item.getItemIndex(),
+                        item.getSubjectName(),
+                        item.getDepartment(),
+                        item.getSemester(),
+                        item.getModuleType(),
+                        item.getCredits(),
+                        item.getTotalHours(),
+                        item.getLectureHours(),
+                        item.getPracticeHours(),
+                        item.getLabHours(),
+                        item.getSelfStudyHours(),
+                        item.getControlHours(),
+                        item.getAssessmentForm()))
+                .toList();
+        return new CurriculumPlanDetail(
+                plan.getId(),
+                plan.getDirectionCode(),
+                plan.getDirectionName(),
+                plan.getProfile(),
+                plan.getEducationForm(),
+                plan.getYear(),
+                plan.getTotalCredits(),
+                items
+        );
+    }
+
+    private int sum(List<CurriculumPlanItem> items,
+                    java.util.function.Function<CurriculumPlanItem, Integer> getter) {
+        return items.stream().mapToInt(item -> safe(getter.apply(item), 0)).sum();
+    }
+
+    private int safe(Integer value, int fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private String clean(String value) {
+        return value == null ? null : value.trim();
+    }
+
+    private String defaultText(String value, String fallback) {
+        String cleaned = clean(value);
+        return cleaned == null || cleaned.isBlank() ? fallback : cleaned;
+    }
+
+    private String moduleType(String provided, String index) {
+        String normalized = normalizeModule(provided);
+        if (normalized != null) return normalized;
+        String code = Optional.ofNullable(index).orElse("").trim().toUpperCase(Locale.ROOT);
+        if (code.startsWith("Б1.О")) return "Обязательная";
+        if (code.startsWith("Б1.В")) return "Вариативная";
+        if (code.startsWith("Б2")) return "Практика";
+        if (code.startsWith("Б3")) return "ГИА";
+        if (code.startsWith("ФТД")) return "ФТД";
+        return "Прочее";
+    }
+
+    private String normalizeModule(String value) {
+        if (value == null || value.isBlank()) return null;
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (lower.contains("обязат")) return "Обязательная";
+        if (lower.contains("вариат")) return "Вариативная";
+        if (lower.contains("практик")) return "Практика";
+        if (lower.contains("гиа") || lower.contains("итогов")) return "ГИА";
+        if (lower.contains("фтд") || lower.contains("факультатив")) return "ФТД";
+        if (lower.contains("прочее")) return "Прочее";
+        return null;
+    }
+
+    private String firstText(JsonNode node, String... keys) {
+        if (node == null) return null;
+        for (String key : keys) {
+            JsonNode value = node.get(key);
+            if (value != null && !value.isNull() && value.isValueNode()) {
+                String text = value.asText();
+                if (text != null && !text.isBlank()) return text.trim();
+            }
+        }
+        return null;
+    }
+
+    private Integer firstInt(JsonNode node, String... keys) {
+        if (node == null) return null;
+        for (String key : keys) {
+            JsonNode value = node.get(key);
+            if (value == null || value.isNull()) continue;
+            if (value.isNumber()) return value.asInt();
+            Integer parsed = parseInt(value.asText(), null);
+            if (parsed != null) return parsed;
+        }
+        return null;
+    }
+
+    private Integer parseInt(String value, Integer fallback) {
+        if (value == null) return fallback;
+        String normalized = value.trim().replace(',', '.');
+        if (normalized.isBlank()) return fallback;
+        try {
+            return (int) Math.round(Double.parseDouble(normalized));
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
+    }
+
+    private record PlanData(
+            String directionCode,
+            String directionName,
+            String profile,
+            String educationForm,
+            Integer year,
+            Integer totalCredits,
+            List<CurriculumPlanItemRequest> items
+    ) {
+    }
+}
