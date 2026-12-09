@@ -103,6 +103,10 @@ public class DataSeeder implements ApplicationRunner {
             jdbcTemplate.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
         } catch (RuntimeException ignored) {
         }
+        try {
+            jdbcTemplate.execute("UPDATE student_groups SET education_level = 'BACHELOR' WHERE education_level IS NULL");
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void seedAdmin() {
@@ -297,6 +301,8 @@ public class DataSeeder implements ApplicationRunner {
         group.setName(name);
         group.setFaculty(faculty);
         group.setCourse(course);
+        group.setStudyForm("Очная");
+        group.setEducationLevel("BACHELOR");
         return group;
     }
 

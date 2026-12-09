@@ -86,7 +86,21 @@ export async function fetchApiBlob(
 }
 
 export const scheduleApi = {
-  getGroups: () => fetchApi<Group[]>("/groups"),
+  getGroups: (params?: { level?: string; form?: string; faculty?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.level) query.set("level", params.level);
+    if (params?.form) query.set("form", params.form);
+    if (params?.faculty) query.set("faculty", params.faculty);
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return fetchApi<Group[]>(`/groups${suffix}`);
+  },
+  getFaculties: (params?: { level?: string; form?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.level) query.set("level", params.level);
+    if (params?.form) query.set("form", params.form);
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return fetchApi<string[]>(`/admin/faculties${suffix}`);
+  },
   getTeachers: () => fetchApi<Teacher[]>("/teachers"),
   getSubjects: () => fetchApi<Subject[]>("/subjects"),
   getRooms: () => fetchApi<Room[]>("/rooms"),

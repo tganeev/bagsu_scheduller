@@ -14,6 +14,10 @@ interface Props {
   onGroupChange: (groupId: string) => void;
   viewMode: ScheduleViewMode;
   onViewModeChange: (mode: ScheduleViewMode) => void;
+  level: string;
+  onLevelChange: (level: string) => void;
+  studyForm: string;
+  onStudyFormChange: (form: string) => void;
   faculty: string;
   faculties: string[];
   onFacultyChange: (faculty: string) => void;
@@ -42,6 +46,10 @@ export default function Toolbar({
   onGroupChange,
   viewMode,
   onViewModeChange,
+  level,
+  onLevelChange,
+  studyForm,
+  onStudyFormChange,
   faculty,
   faculties,
   onFacultyChange,
@@ -67,6 +75,7 @@ export default function Toolbar({
   const publishDisabled =
     publishing ||
     (viewMode === "group" ? !groupId : viewMode === "faculty" ? !faculty : !course);
+  const noGroups = groups.length === 0;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm">
@@ -90,14 +99,43 @@ export default function Toolbar({
           ))}
         </div>
 
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          Уровень
+          <select
+            value={level}
+            onChange={(event) => onLevelChange(event.target.value)}
+            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+          >
+            <option value="">Все</option>
+            <option value="BACHELOR">Бакалавриат</option>
+            <option value="MASTER">Магистратура</option>
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          Форма
+          <select
+            value={studyForm}
+            onChange={(event) => onStudyFormChange(event.target.value)}
+            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+          >
+            <option value="">Все</option>
+            <option value="Очная">Очная</option>
+            <option value="Заочная">Заочная</option>
+            <option value="Очно-заочная">Очно-заочная</option>
+          </select>
+        </label>
+
         {viewMode === "group" ? (
           <label className="flex items-center gap-2 text-sm text-gray-600">
             Группа
             <select
               value={groupId}
               onChange={(event) => onGroupChange(event.target.value)}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+              disabled={noGroups}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
             >
+              {noGroups ? <option value="">Нет групп</option> : null}
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
@@ -111,8 +149,10 @@ export default function Toolbar({
             <select
               value={faculty}
               onChange={(event) => onFacultyChange(event.target.value)}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+              disabled={faculties.length === 0}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
             >
+              {faculties.length === 0 ? <option value="">Нет факультетов</option> : null}
               {faculties.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -126,8 +166,10 @@ export default function Toolbar({
             <select
               value={course}
               onChange={(event) => onCourseChange(Number(event.target.value))}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+              disabled={courses.length === 0}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
             >
+              {courses.length === 0 ? <option value={0}>Нет курсов</option> : null}
               {courses.map((item) => (
                 <option key={item} value={item}>
                   {item} курс
@@ -167,8 +209,8 @@ export default function Toolbar({
             title={sidebarOpen ? "Скрыть панель фильтров" : "Показать панель фильтров"}
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition ${
               sidebarOpen
-                ? "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                : "border-gray-300 bg-gray-100 text-gray-400"
+                ? "border-gray-300 bg-gray-100 text-gray-500 hover:bg-gray-200"
+                : "border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
             }`}
           >
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">

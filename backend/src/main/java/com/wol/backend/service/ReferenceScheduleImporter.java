@@ -201,6 +201,7 @@ public class ReferenceScheduleImporter {
             group.setFaculty(facultyFor(name));
             group.setCourse(courseFor(name));
             group.setStudyForm("Очная");
+            group.setEducationLevel("BACHELOR");
             return groupRepository.save(group);
         });
     }

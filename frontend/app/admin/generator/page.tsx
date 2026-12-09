@@ -26,7 +26,7 @@ export default function GeneratorPage() {
   const [respectRoomTypes, setRespectRoomTypes] = useState(true);
   const [result, setResult] = useState<GeneratorResult | null>(null);
 
-  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: scheduleApi.getGroups });
+  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
   const faculties = useMemo(
     () => Array.from(new Set((groupsQuery.data ?? []).map((g) => g.faculty))).sort((a, b) => a.localeCompare(b, "ru")),
     [groupsQuery.data]

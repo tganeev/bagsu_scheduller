@@ -26,7 +26,7 @@ export default function SchedulePage() {
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
   const weekStart = weekOverride ?? currentWeek;
 
-  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: scheduleApi.getGroups });
+  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
   const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: scheduleApi.getTimeSlots });
 
   const groups = useMemo(

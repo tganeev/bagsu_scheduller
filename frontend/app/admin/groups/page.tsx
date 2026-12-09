@@ -15,6 +15,7 @@ const GROUP_COLUMNS = [
   { key: "name", label: "Название" },
   { key: "faculty", label: "Факультет" },
   { key: "course", label: "Курс" },
+  { key: "level", label: "Уровень образования" },
   { key: "form", label: "Форма" },
   { key: "plan", label: "Учебный план" },
   { key: "week", label: "Прогресс за неделю" },
@@ -144,6 +145,8 @@ export default function GroupsPage() {
         return <span className="block max-w-[220px] text-[#374151]">{group.faculty}</span>;
       case "course":
         return <span className="tabular-nums">{group.course}</span>;
+      case "level":
+        return group.educationLevel === "MASTER" ? "Магистратура" : group.educationLevel === "BACHELOR" ? "Бакалавриат" : "—";
       case "form":
         return group.studyForm || "—";
       case "plan":

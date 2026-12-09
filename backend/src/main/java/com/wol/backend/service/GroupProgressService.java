@@ -52,8 +52,15 @@ public class GroupProgressService {
 
     @Transactional(readOnly = true)
     public List<GroupProgressResponse.Summary> list() {
+        return list(null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<GroupProgressResponse.Summary> list(String level, String form) {
         LocalDate today = LocalDate.now();
         return groupRepository.findAllByOrderByNameAsc().stream()
+                .filter(group -> level == null || level.isBlank() || level.equalsIgnoreCase(group.getEducationLevel()))
+                .filter(group -> form == null || form.isBlank() || form.equalsIgnoreCase(group.getStudyForm()))
                 .map(group -> toSummary(group, today))
                 .toList();
     }
@@ -130,10 +137,18 @@ public class GroupProgressService {
             throw new IllegalArgumentException("Курс должен быть от 1 до 6");
         }
         String studyForm = request.studyForm() == null ? "" : request.studyForm().trim();
+        String educationLevel = request.educationLevel() == null ? "" : request.educationLevel().trim().toUpperCase(java.util.Locale.ROOT);
+        if (educationLevel.isEmpty()) {
+            educationLevel = "BACHELOR";
+        }
+        if (!educationLevel.equals("BACHELOR") && !educationLevel.equals("MASTER")) {
+            throw new IllegalArgumentException("Уровень образования должен быть Бакалавриат или Магистратура");
+        }
         group.setName(name);
         group.setFaculty(faculty);
         group.setCourse(course);
         group.setStudyForm(studyForm.isEmpty() ? "Очная" : studyForm);
+        group.setEducationLevel(educationLevel);
         group.setCurriculumPlan(request.curriculumPlanId() == null
                 ? null
                 : curriculumPlanRepository.findById(request.curriculumPlanId())
@@ -147,7 +162,7 @@ public class GroupProgressService {
         PlanData plan = planData(group, today);
         Computation computation = compute(group, today, plan);
         return new GroupProgressResponse.Summary(
-                group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(),
+                group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(), group.getEducationLevel(),
                 plan.planId(), plan.code(), plan.name(), plan.profile(), plan.educationForm(), plan.year(),
                 computation.week(), computation.semester(), computation.year(), computation.total(),
                 canPromote(plan, computation.year()));
@@ -157,7 +172,7 @@ public class GroupProgressService {
         PlanData plan = planData(group, today);
         Computation computation = compute(group, today, plan);
         return new GroupProgressResponse.Detail(
-                group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(),
+                group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(), group.getEducationLevel(),
                 plan.planId(), plan.code(), plan.name(), plan.profile(), plan.educationForm(), plan.year(),
                 computation.week(), computation.semester(), computation.year(), computation.total(),
                 canPromote(plan, computation.year()), computation.items());

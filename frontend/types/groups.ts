@@ -13,6 +13,7 @@ export interface GroupProgressSummary {
   faculty: string;
   course: number;
   studyForm: string | null;
+  educationLevel: 'BACHELOR' | 'MASTER' | string | null;
   curriculumPlanId: string | null;
   planCode: string | null;
   planName: string | null;
@@ -57,5 +58,6 @@ export interface GroupProgressPayload {
   faculty: string;
   course: number;
   studyForm: string;
+  educationLevel: 'BACHELOR' | 'MASTER';
   curriculumPlanId: string | null;
 }

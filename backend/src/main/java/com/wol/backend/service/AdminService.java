@@ -134,6 +134,18 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
+    public List<String> getFaculties(String level, String form) {
+        return groupRepository.findAll().stream()
+                .filter(group -> level == null || level.isBlank() || level.equalsIgnoreCase(group.getEducationLevel()))
+                .filter(group -> form == null || form.isBlank() || form.equalsIgnoreCase(group.getStudyForm()))
+                .map(Group::getFaculty)
+                .filter(f -> f != null && !f.isBlank())
+                .distinct()
+                .sorted(String::compareToIgnoreCase)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<WorkloadItem> getWorkload() {
         List<ScheduleEntry> entries = scheduleEntryRepository.findAll();
         Map<UUID, List<ScheduleEntry>> byTeacher = entries.stream()

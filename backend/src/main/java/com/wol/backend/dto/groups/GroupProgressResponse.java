@@ -24,6 +24,7 @@ public final class GroupProgressResponse {
             String faculty,
             Integer course,
             String studyForm,
+            String educationLevel,
             UUID curriculumPlanId,
             String planCode,
             String planName,
@@ -67,6 +68,7 @@ public final class GroupProgressResponse {
             String faculty,
             Integer course,
             String studyForm,
+            String educationLevel,
             UUID curriculumPlanId,
             String planCode,
             String planName,
@@ -87,6 +89,7 @@ public final class GroupProgressResponse {
             String faculty,
             Integer course,
             String studyForm,
+            String educationLevel,
             UUID curriculumPlanId
     ) {
     }

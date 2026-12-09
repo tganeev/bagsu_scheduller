@@ -24,6 +24,7 @@ public class Group {
     private String faculty;
     private Integer course;
     private String studyForm;
+    private String educationLevel;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
@@ -40,6 +41,8 @@ public class Group {
     public void setCourse(Integer course) { this.course = course; }
     public String getStudyForm() { return studyForm; }
     public void setStudyForm(String studyForm) { this.studyForm = studyForm; }
+    public String getEducationLevel() { return educationLevel; }
+    public void setEducationLevel(String educationLevel) { this.educationLevel = educationLevel; }
     @JsonIgnore
     public CurriculumPlan getCurriculumPlan() { return curriculumPlan; }
     public void setCurriculumPlan(CurriculumPlan curriculumPlan) { this.curriculumPlan = curriculumPlan; }

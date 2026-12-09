@@ -16,6 +16,7 @@ export interface Group {
   faculty: string;
   course: number;
   studyForm?: string | null;
+  educationLevel?: 'BACHELOR' | 'MASTER' | string | null;
 }
 
 export interface Subject {

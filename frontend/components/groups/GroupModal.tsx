@@ -12,6 +12,7 @@ const schema = z.object({
   faculty: z.string().min(1, "Укажите факультет"),
   course: z.number().int().min(1, "Курс от 1 до 6").max(6, "Курс от 1 до 6"),
   studyForm: z.string().min(1, "Укажите форму обучения"),
+  educationLevel: z.enum(["BACHELOR", "MASTER"]),
   curriculumPlanId: z.string(),
 });
 
@@ -52,6 +53,7 @@ export default function GroupModal({
       faculty: group?.faculty ?? "",
       course: group?.course ?? 1,
       studyForm: group?.studyForm ?? "Очная",
+      educationLevel: (group?.educationLevel as "BACHELOR" | "MASTER" | undefined) ?? "BACHELOR",
       curriculumPlanId: group?.curriculumPlanId ?? "",
     },
   });
@@ -147,6 +149,16 @@ export default function GroupModal({
               </select>
             </label>
           </div>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-[#374151]">
+              Уровень образования
+            </span>
+            <select {...form.register("educationLevel")} className={INPUT_CLASS}>
+              <option value="BACHELOR">Бакалавриат</option>
+              <option value="MASTER">Магистратура</option>
+            </select>
+          </label>
 
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-[#374151]">

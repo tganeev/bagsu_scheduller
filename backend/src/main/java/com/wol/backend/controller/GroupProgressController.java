@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,8 +28,9 @@ public class GroupProgressController {
     }
 
     @GetMapping
-    public List<GroupProgressResponse.Summary> list() {
-        return service.list();
+    public List<GroupProgressResponse.Summary> list(@RequestParam(required = false) String level,
+                                                    @RequestParam(required = false) String form) {
+        return service.list(level, form);
     }
 
     @GetMapping("/{id}")

@@ -76,6 +76,8 @@ export default function ScheduleBuilderPage() {
 
   const [groupId, setGroupId] = useState("");
   const [viewMode, setViewMode] = useState<ScheduleViewMode>("group");
+  const [level, setLevel] = useState("");
+  const [studyForm, setStudyForm] = useState("");
   const [faculty, setFaculty] = useState("");
   const [course, setCourse] = useState(0);
   const currentWeek = useCurrentWeek();
@@ -103,7 +105,10 @@ export default function ScheduleBuilderPage() {
   const removeEntry = useScheduleStore((state) => state.removeEntry);
   const moveEntry = useScheduleStore((state) => state.moveEntry);
 
-  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: scheduleApi.getGroups });
+  const groupsQuery = useQuery({
+    queryKey: ["groups", level, studyForm],
+    queryFn: () => scheduleApi.getGroups({ level: level || undefined, form: studyForm || undefined }),
+  });
   const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: scheduleApi.getSubjects });
   const teachersQuery = useQuery({ queryKey: ["teachers"], queryFn: scheduleApi.getTeachers });
   const roomsQuery = useQuery({ queryKey: ["rooms"], queryFn: scheduleApi.getRooms });
@@ -114,15 +119,15 @@ export default function ScheduleBuilderPage() {
   const teachers = teachersQuery.data ?? [];
   const rooms = roomsQuery.data ?? [];
   const timeSlots = timeSlotsQuery.data ?? [];
-  const activeGroupId = groupId || groups[0]?.id || "";
+  const activeGroupId = groups.some((g) => g.id === groupId) ? groupId : (groups[0]?.id ?? "");
   const faculties = useMemo(
     () =>
-      Array.from(new Set(groups.map((group) => group.faculty))).sort((a, b) =>
+      Array.from(new Set(groups.map((group) => group.faculty).filter(Boolean))).sort((a, b) =>
         a.localeCompare(b, "ru")
       ),
     [groups]
   );
-  const activeFaculty = faculty || faculties[0] || "";
+  const activeFaculty = faculties.includes(faculty) ? faculty : (faculties[0] ?? "");
   const courses = useMemo(
     () =>
       Array.from(
@@ -134,7 +139,7 @@ export default function ScheduleBuilderPage() {
       ).sort((a, b) => a - b),
     [groups]
   );
-  const activeCourse = courses.includes(course) ? course : courses[0] ?? 0;
+  const activeCourse = courses.includes(course) ? course : (courses[0] ?? 0);
   const facultyGroups = useMemo(
     () =>
       groups
@@ -525,6 +530,10 @@ export default function ScheduleBuilderPage() {
                   setViewMode(mode);
                   setActiveDrag(null);
                 }}
+                level={level}
+                onLevelChange={setLevel}
+                studyForm={studyForm}
+                onStudyFormChange={setStudyForm}
                 faculty={activeFaculty}
                 faculties={faculties}
                 onFacultyChange={setFaculty}
@@ -561,7 +570,11 @@ export default function ScheduleBuilderPage() {
             ) : null}
 
             <div className="min-w-0">
-              {viewMode === "group" ? (
+              {groups.length === 0 && !groupsQuery.isLoading ? (
+                <div className="flex min-h-[320px] items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
+                  Нет групп по выбранным критериям
+                </div>
+              ) : viewMode === "group" ? (
                 !activeGroupId || !weekStart || weekQuery.isPending ? (
                   <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
                     Загрузка расписания…
@@ -587,7 +600,7 @@ export default function ScheduleBuilderPage() {
                 (viewMode === "faculty" ? !activeFaculty : activeCourse <= 0) ||
                 masterQuery.isPending ? (
                 <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-                  Загрузка расписания…
+                  {groups.length === 0 ? "Нет групп по выбранным критериям" : "Загрузка расписания…"}
                 </div>
               ) : masterQuery.isError ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">
