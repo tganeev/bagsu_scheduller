@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   flexRender,
@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { Pencil, Plus, X } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
+import type { Teacher } from "@/types/schedule";
 import type { RoleSummary, UserPayload, UserSummary } from "@/types/rbac";
 
 interface UserForm {
@@ -30,6 +31,12 @@ const EMPTY_FORM: UserForm = {
 
 function messageOf(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
+}
+
+function teacherFullName(teacher: Teacher) {
+  return [teacher.lastName, teacher.firstName, teacher.middleName]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export default function UsersSettings() {
@@ -55,7 +62,7 @@ export default function UsersSettings() {
 
   const users = usersQuery.data ?? [];
   const roles = rolesQuery.data ?? [];
-  const teachers = teachersQuery.data ?? [];
+  const teachers = useMemo(() => teachersQuery.data ?? [], [teachersQuery.data]);
 
   const saveMutation = useMutation({
     mutationFn: (payload: UserPayload) =>
@@ -84,18 +91,48 @@ export default function UsersSettings() {
     setModalOpen(true);
   };
 
-  const openEdit = (user: UserSummary) => {
+  const openEdit = useCallback((user: UserSummary) => {
+    const linkedTeacher =
+      teachers.find((teacher) => teacher.id === user.teacherId) ??
+      (user.role === "TEACHER"
+        ? teachers.find((teacher) => teacherFullName(teacher) === user.fullName)
+        : undefined);
     setEditing(user);
     setForm({
-      fullName: user.fullName,
+      fullName: linkedTeacher ? teacherFullName(linkedTeacher) : user.fullName,
       login: user.login,
       password: "",
       role: user.role,
-      teacherId: user.teacherId ?? "",
+      teacherId: linkedTeacher?.id ?? user.teacherId ?? "",
     });
     setFormError("");
     setNotice("");
     setModalOpen(true);
+  }, [teachers]);
+
+  const changeRole = (roleCode: string) => {
+    if (roleCode !== "TEACHER") {
+      setForm({ ...form, role: roleCode, teacherId: "" });
+      return;
+    }
+    const linkedTeacher =
+      teachers.find((teacher) => teacher.id === form.teacherId) ??
+      teachers.find((teacher) => teacherFullName(teacher) === form.fullName.trim());
+    setForm({
+      ...form,
+      role: roleCode,
+      teacherId: linkedTeacher?.id ?? "",
+      fullName: linkedTeacher ? teacherFullName(linkedTeacher) : "",
+    });
+  };
+
+  const changeTeacher = (teacherId: string) => {
+    const teacher = teachers.find((item) => item.id === teacherId);
+    setForm({
+      ...form,
+      teacherId: teacherId,
+      fullName: teacher ? teacherFullName(teacher) : "",
+    });
   };
 
   const columns = useMemo<ColumnDef<UserSummary>[]>(
@@ -143,7 +180,7 @@ export default function UsersSettings() {
         ),
       },
     ],
-    [],
+    [openEdit],
   );
 
   const table = useReactTable({
@@ -257,15 +294,33 @@ export default function UsersSettings() {
             ) : null}
 
             <div className="mt-4 space-y-3">
-              <Field label="ФИО">
-                <input
-                  required
-                  value={form.fullName}
-                  onChange={(event) => setForm({ ...form, fullName: event.target.value })}
-                  placeholder="Иванов Иван Иванович"
-                  className={inputClass}
-                />
-              </Field>
+              {form.role === "TEACHER" ? (
+                <Field label="ФИО">
+                  <select
+                    required
+                    value={form.teacherId}
+                    onChange={(event) => changeTeacher(event.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Выберите преподавателя</option>
+                    {teachers.map((teacher) => (
+                      <option key={teacher.id} value={teacher.id}>
+                        {teacherFullName(teacher)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <Field label="ФИО">
+                  <input
+                    required
+                    value={form.fullName}
+                    onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+                    placeholder="Иванов Иван Иванович"
+                    className={inputClass}
+                  />
+                </Field>
+              )}
               <Field label="Логин">
                 <input
                   required
@@ -288,7 +343,7 @@ export default function UsersSettings() {
               <Field label="Роль">
                 <select
                   value={form.role}
-                  onChange={(event) => setForm({ ...form, role: event.target.value })}
+                  onChange={(event) => changeRole(event.target.value)}
                   className={inputClass}
                 >
                   {roles.map((role: RoleSummary) => (
@@ -298,24 +353,6 @@ export default function UsersSettings() {
                   ))}
                 </select>
               </Field>
-              {form.role === "TEACHER" ? (
-                <Field label="Преподаватель">
-                  <select
-                    value={form.teacherId}
-                    onChange={(event) => setForm({ ...form, teacherId: event.target.value })}
-                    className={inputClass}
-                  >
-                    <option value="">Подобрать по ФИО</option>
-                    {teachers.map((teacher) => (
-                      <option key={teacher.id} value={teacher.id}>
-                        {[teacher.lastName, teacher.firstName, teacher.middleName]
-                          .filter(Boolean)
-                          .join(" ")}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ) : null}
             </div>
 
             <div className="mt-5 flex justify-end gap-2">

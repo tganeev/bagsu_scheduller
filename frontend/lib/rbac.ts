@@ -37,13 +37,13 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
 
 export function permissionsForUser(user: AuthUser | null | undefined): string[] {
   if (!user) return [];
+  if (user.role === "ADMIN") {
+    return DEFAULT_PERMISSIONS.ADMIN;
+  }
   const permissions = user.permissions?.length
     ? user.permissions
     : DEFAULT_PERMISSIONS[user.role] ?? [];
-  if (user.role !== "ADMIN") {
-    return permissions.filter((section) => section !== "SETTINGS");
-  }
-  return permissions;
+  return permissions.filter((section) => section !== "SETTINGS");
 }
 
 export function canAccessSection(

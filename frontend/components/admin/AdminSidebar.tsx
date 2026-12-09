@@ -23,15 +23,8 @@ const menu = [
   { href: "/admin/ai-assistant", label: "AI Ассистент", icon: "🤖", section: "AI_ASSISTANT" },
   { href: "/admin/schedule-builder", label: "Конструктор расписания", icon: "📅", section: "SCHEDULE_BUILDER" },
   { href: "/admin/conducted-control", label: "Проведение занятий", icon: "✅", section: "CONDUCTED_CONTROL" },
+  { href: "/admin/settings", label: "Настройки", icon: "⚙️", section: "SETTINGS", exact: true },
 ];
-
-const settingsItem = {
-  href: "/admin/settings",
-  label: "Настройки",
-  icon: "⚙️",
-  section: "SETTINGS",
-  exact: true,
-};
 
 function itemClass(active: boolean) {
   return `flex shrink-0 items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
@@ -47,7 +40,6 @@ export default function AdminSidebar() {
   const user = useAuthUser();
   const permissions = permissionsForUser(user);
   const visibleMenu = menu.filter((item) => permissions.includes(item.section));
-  const showSettings = permissions.includes(settingsItem.section);
 
   useEffect(() => {
     if (!user) return;
@@ -82,17 +74,6 @@ export default function AdminSidebar() {
           </Link>
         ))}
       </nav>
-      {showSettings ? (
-        <div className="px-3 pb-4">
-          <Link
-            href={settingsItem.href}
-            className={itemClass(isActive(settingsItem.href, settingsItem.exact))}
-          >
-            <span aria-hidden>{settingsItem.icon}</span>
-            <span>{settingsItem.label}</span>
-          </Link>
-        </div>
-      ) : null}
     </aside>
   );
 }

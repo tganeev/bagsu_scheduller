@@ -66,16 +66,23 @@ public class RbacService {
                 created.setBuiltIn(true);
                 return roleRepository.save(created);
             });
-            if (roleAccessRepository.countByRoleId(role.getId()) == 0) {
-                List<RoleAccess> accesses = new ArrayList<>();
-                for (SystemSection section : SystemSection.values()) {
-                    RoleAccess access = new RoleAccess();
+            Map<SystemSection, RoleAccess> existing = new EnumMap<>(SystemSection.class);
+            for (RoleAccess item : roleAccessRepository.findByRoleId(role.getId())) {
+                existing.put(item.getSection(), item);
+            }
+            List<RoleAccess> toSave = new ArrayList<>();
+            for (SystemSection section : SystemSection.values()) {
+                RoleAccess access = existing.get(section);
+                if (access == null) {
+                    access = new RoleAccess();
                     access.setRole(role);
                     access.setSection(section);
                     access.setHasAccess(entry.getValue().sections().contains(section));
-                    accesses.add(access);
+                    toSave.add(access);
                 }
-                roleAccessRepository.saveAll(accesses);
+            }
+            if (!toSave.isEmpty()) {
+                roleAccessRepository.saveAll(toSave);
             }
         }
     }
