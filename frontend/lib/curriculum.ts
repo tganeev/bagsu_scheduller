@@ -9,18 +9,23 @@ export function pluralRu(value: number, forms: [string, string, string]): string
 }
 
 export function moduleBadgeClass(moduleType: string): string {
-  switch (moduleType) {
-    case "Вариативная":
-      return "bg-[#fef3c7] text-[#92400e]";
-    case "Практика":
-      return "bg-[#ecfdf5] text-[#047857]";
-    case "ГИА":
-      return "bg-[#f5f3ff] text-[#6d28d9]";
-    case "ФТД":
-      return "bg-[#f9fafb] text-[#6b7280]";
-    default:
-      return "bg-[#eff6ff] text-[#3b82f6]";
+  const value = moduleType.toLowerCase();
+  if (value.includes("вариатив") || value.includes("формируем")) {
+    return "bg-[#fef3c7] text-[#92400e]";
   }
+  if (value.includes("практик")) {
+    return "bg-[#ecfdf5] text-[#047857]";
+  }
+  if (value.includes("гиа") || value.includes("итогов")) {
+    return "bg-[#f5f3ff] text-[#6d28d9]";
+  }
+  if (value.includes("фтд") || value.includes("факультатив")) {
+    return "bg-[#f9fafb] text-[#6b7280]";
+  }
+  if (value.includes("обязат")) {
+    return "bg-[#eff6ff] text-[#3b82f6]";
+  }
+  return "bg-[#eff6ff] text-[#3b82f6]";
 }
 
 export function assessmentBadgeClass(assessmentForm: string): string {

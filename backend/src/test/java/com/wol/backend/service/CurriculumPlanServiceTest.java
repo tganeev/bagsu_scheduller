@@ -66,7 +66,7 @@ class CurriculumPlanServiceTest {
         var detail = service.get(imported.getFirst().id());
         assertThat(detail.items()).hasSize(1);
         assertThat(detail.items().getFirst().index()).isEqualTo("Б1.О.01");
-        assertThat(detail.items().getFirst().moduleType()).isEqualTo("Обязательная");
+        assertThat(detail.items().getFirst().moduleType()).isEqualTo("Обязательная часть");
         assertThat(detail.items().getFirst().semester()).isEqualTo(1);
 
         var reimported = service.importJson(json, null);
@@ -109,7 +109,7 @@ class CurriculumPlanServiceTest {
         var detail = service.get(imported.getFirst().id());
         assertThat(detail.items()).hasSize(1);
         assertThat(detail.items().getFirst().subjectName()).isEqualTo("Excel дисциплина");
-        assertThat(detail.items().getFirst().moduleType()).isEqualTo("Вариативная");
+        assertThat(detail.items().getFirst().moduleType()).isEqualTo("Вариативная часть");
         assertThat(detail.items().getFirst().semester()).isEqualTo(2);
         assertThat(detail.items().getFirst().assessmentForm()).isEqualTo("Экзамен");
     }
@@ -181,7 +181,7 @@ class CurriculumPlanServiceTest {
             first.createCell(41).setCellValue("УК-1");
 
             Row section = sheet.createRow(4);
-            section.createCell(0).setCellValue("Обязательная часть");
+            section.createCell(0).setCellValue("Вариативная часть");
 
             Row second = sheet.createRow(5);
             second.createCell(1).setCellValue("Б1.В.01");
@@ -241,7 +241,7 @@ class CurriculumPlanServiceTest {
                 .orElseThrow();
         assertThat(thirdSemester.semester()).isEqualTo(3);
         assertThat(thirdSemester.totalHours()).isEqualTo(108);
-        assertThat(thirdSemester.moduleType()).isEqualTo("Вариативная");
+        assertThat(thirdSemester.moduleType()).isEqualTo("Вариативная часть");
     }
 
 
@@ -275,6 +275,64 @@ class CurriculumPlanServiceTest {
         assertThat(result.plan().items().stream()
                 .anyMatch(item -> "Б1.О.11".equals(item.index()) && item.semester() == 2))
                 .isTrue();
+    }
+
+
+    @Test
+    void skipsSectionHeadersUsesModuleContextAndDedupesOnReimport() throws Exception {
+        byte[] bytes;
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("План");
+            Row header = sheet.createRow(0);
+            String[] headers = {"Индекс", "Дисциплина", "Семестр", "З.е.", "Всего часов",
+                    "Лекции", "Практика", "Самост.", "Контроль", "Форма контроля"};
+            for (int i = 0; i < headers.length; i++) header.createCell(i).setCellValue(headers[i]);
+
+            Row section1 = sheet.createRow(1);
+            section1.createCell(1).setCellValue("Обязательная часть");
+            Row r2 = sheet.createRow(2);
+            Object[] d1 = {"Б1.О.01", "Дисциплина 1", 1, 3, 108, 10, 10, 52, 36, "Зачет"};
+            for (int i = 0; i < d1.length; i++) {
+                if (d1[i] instanceof Number n) r2.createCell(i).setCellValue(n.doubleValue());
+                else r2.createCell(i).setCellValue(String.valueOf(d1[i]));
+            }
+            Row continuation = sheet.createRow(3);
+            continuation.createCell(1).setCellValue("продолжение названия"); // empty index
+            Row section2 = sheet.createRow(4);
+            section2.createCell(1).setCellValue("Часть, формируемая участниками образовательных отношений");
+            Row r5 = sheet.createRow(5);
+            Object[] d2 = {"Б1.В.01", "Дисциплина 2", 1, 2, 72, 8, 8, 32, 24, "Зачет"};
+            for (int i = 0; i < d2.length; i++) {
+                if (d2[i] instanceof Number n) r5.createCell(i).setCellValue(n.doubleValue());
+                else r5.createCell(i).setCellValue(String.valueOf(d2[i]));
+            }
+            // duplicate row
+            Row r6 = sheet.createRow(6);
+            Object[] d2dup = {"Б1.В.01", "Дисциплина 2", 1, 2, 72, 8, 8, 32, 24, "Зачет"};
+            for (int i = 0; i < d2dup.length; i++) {
+                if (d2dup[i] instanceof Number n) r6.createCell(i).setCellValue(n.doubleValue());
+                else r6.createCell(i).setCellValue(String.valueOf(d2dup[i]));
+            }
+            workbook.write(output);
+            bytes = output.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "plan.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes);
+        var first = service.importExcel(file, null);
+        assertThat(first.importedItems()).isEqualTo(2);
+        assertThat(first.plan().items()).extracting(com.wol.backend.dto.curriculum.CurriculumPlanItemDto::subjectName)
+                .containsExactly("Дисциплина 1", "Дисциплина 2");
+        assertThat(first.plan().items().get(0).moduleType()).isEqualTo("Обязательная часть");
+        assertThat(first.plan().items().get(1).moduleType()).isEqualTo("Вариативная часть");
+
+        var second = service.importExcel(file, null);
+        var plans = service.list().stream()
+                .filter(plan -> "Импортированный учебный план".equals(plan.directionName()))
+                .toList();
+        assertThat(plans).hasSize(1);
+        assertThat(second.plan().items()).hasSize(2);
     }
 
 }

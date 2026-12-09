@@ -126,7 +126,7 @@ public class CurriculumPlanService {
         CurriculumPlan plan = saveParsed(parsed, targetId);
         return new CurriculumImportResult(
                 toDetail(plan),
-                parsed.items().size(),
+                plan.getItems().size(),
                 parsed.semestersFound(),
                 parsed.ignoredSheets(),
                 parsed.warnings()
@@ -161,11 +161,15 @@ public class CurriculumPlanService {
     }
 
     private Optional<CurriculumPlan> findMatching(CurriculumExcelParser.ParsedPlan parsed) {
-        if (parsed.directionCode() == null || parsed.directionName() == null || parsed.year() == null) {
-            return Optional.empty();
+        if (parsed.directionCode() != null && parsed.directionName() != null && parsed.year() != null) {
+            return repository.findByDirectionCodeAndDirectionNameAndProfileAndYear(
+                    parsed.directionCode(), parsed.directionName(), parsed.profile(), parsed.year());
         }
-        return repository.findByDirectionCodeAndDirectionNameAndProfileAndYear(
-                parsed.directionCode(), parsed.directionName(), parsed.profile(), parsed.year());
+        if (parsed.directionCode() == null && parsed.directionName() == null && parsed.year() == null) {
+            return repository.findByDirectionCodeAndDirectionNameAndProfileAndYear(
+                    null, "Импортированный учебный план", null, Year.now().getValue());
+        }
+        return Optional.empty();
     }
 
     @Transactional
@@ -305,7 +309,7 @@ public class CurriculumPlanService {
 
     private void replaceItems(CurriculumPlan plan, List<CurriculumPlanItemRequest> requests) {
         plan.clearItems();
-        for (CurriculumPlanItemRequest request : requests) {
+        for (CurriculumPlanItemRequest request : dedupe(requests)) {
             if (request == null) continue;
             CurriculumPlanItem item = new CurriculumPlanItem();
             item.setItemIndex(clean(request.index()));
@@ -323,6 +327,17 @@ public class CurriculumPlanService {
             item.setAssessmentForm(defaultText(request.assessmentForm(), "Зачет"));
             plan.addItem(item);
         }
+    }
+
+    private List<CurriculumPlanItemRequest> dedupe(List<CurriculumPlanItemRequest> requests) {
+        Map<String, CurriculumPlanItemRequest> unique = new java.util.LinkedHashMap<>();
+        for (CurriculumPlanItemRequest request : requests) {
+            if (request == null) continue;
+            String key = normalize(request.index()) + "|" + normalize(request.subjectName()) + "|"
+                    + Math.max(1, safe(request.semester(), 1));
+            unique.putIfAbsent(key, request);
+        }
+        return List.copyOf(unique.values());
     }
 
     private void applyMetadata(CurriculumPlan plan, String directionCode, String directionName,
@@ -414,34 +429,30 @@ public class CurriculumPlanService {
         return value == null ? null : value.trim();
     }
 
+    private String normalize(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^a-zа-яё0-9]", "");
+    }
+
     private String defaultText(String value, String fallback) {
         String cleaned = clean(value);
         return cleaned == null || cleaned.isBlank() ? fallback : cleaned;
     }
 
     private String moduleType(String provided, String index) {
-        String normalized = normalizeModule(provided);
-        if (normalized != null) return normalized;
+        String cleaned = clean(provided);
+        if (cleaned != null && !cleaned.isBlank()) {
+            return cleaned.trim();
+        }
         String code = Optional.ofNullable(index).orElse("").trim().toUpperCase(Locale.ROOT);
-        if (code.startsWith("Б1.О")) return "Обязательная";
-        if (code.startsWith("Б1.В")) return "Вариативная";
+        if (code.startsWith("Б1.О")) return "Обязательная часть";
+        if (code.startsWith("Б1.В")) return "Вариативная часть";
         if (code.startsWith("Б2")) return "Практика";
-        if (code.startsWith("Б3")) return "ГИА";
-        if (code.startsWith("ФТД")) return "ФТД";
-        return "Прочее";
+        if (code.startsWith("Б3")) return "Государственная итоговая аттестация";
+        if (code.startsWith("ФТД")) return "Факультативы";
+        return "Без модуля";
     }
 
-    private String normalizeModule(String value) {
-        if (value == null || value.isBlank()) return null;
-        String lower = value.toLowerCase(Locale.ROOT);
-        if (lower.contains("обязат")) return "Обязательная";
-        if (lower.contains("вариат")) return "Вариативная";
-        if (lower.contains("практик")) return "Практика";
-        if (lower.contains("гиа") || lower.contains("итогов")) return "ГИА";
-        if (lower.contains("фтд") || lower.contains("факультатив")) return "ФТД";
-        if (lower.contains("прочее")) return "Прочее";
-        return null;
-    }
+
 
     private String firstText(JsonNode node, String... keys) {
         if (node == null) return null;

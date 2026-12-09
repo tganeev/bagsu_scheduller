@@ -444,15 +444,33 @@ public class CurriculumExcelParser {
         Integer genericControl = firstColumn(columns, Field.CONTROL);
 
         List<CurriculumPlanItemRequest> items = new ArrayList<>();
+        String currentBlock = "";
+        String currentPart = "";
         for (int rowIndex = headerBottom + 1; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
-            String subject = textAt(sheet, rowIndex, subjectColumn, formatter, merged);
-            if (subject.isBlank()) continue;
-            String index = indexColumn == null ? "" : textAt(sheet, rowIndex, indexColumn, formatter, merged);
-            if (index.isBlank() && looksLikeSection(subject)) continue;
+            String subject = rawTextAt(sheet, rowIndex, subjectColumn, formatter);
+            String index = indexColumn == null ? "" : rawTextAt(sheet, rowIndex, indexColumn, formatter);
+            String sectionCandidate = !subject.isBlank() ? subject : (!index.isBlank() ? index : firstNonEmptyBefore(sheet, rowIndex, Math.max(subjectColumn, 0) + 1, formatter, merged));
+            if (sectionCandidate.isBlank()) {
+                sectionCandidate = firstNonEmptyBefore(sheet, rowIndex, Math.max(subjectColumn, 0) + 1, formatter, merged);
+            }
+            boolean disciplineRow = isDisciplineIndex(index);
+
+            if (!disciplineRow) {
+                if (looksLikeSection(sectionCandidate)) {
+                    String[] ctx = applySectionContext(cleanSectionName(sectionCandidate), currentBlock, currentPart);
+                    currentBlock = ctx[0];
+                    currentPart = ctx[1];
+                }
+                continue;
+            }
+            if (subject.isBlank() || looksLikeSection(subject)) {
+                continue;
+            }
 
             String department = departmentColumn == null
                     ? ""
                     : textAt(sheet, rowIndex, departmentColumn, formatter, merged);
+            String moduleType = composeModule(currentBlock, currentPart);
 
             Map<Integer, SemesterBlock> blocks = new TreeMap<>();
             for (ColumnInfo column : blockColumns) {
@@ -493,7 +511,7 @@ public class CurriculumExcelParser {
                 int control = genericNumber(sheet, rowIndex, genericControl, formatter, merged);
                 int semester = assessments.keySet().stream().findFirst().orElse(1);
                 items.add(new CurriculumPlanItemRequest(
-                        index, subject, department, semester, "",
+                        index, subject, department, semester, moduleType,
                         credits, total, lecture, practice, lab, self, control,
                         assessments.getOrDefault(semester, "")
                 ));
@@ -513,7 +531,7 @@ public class CurriculumExcelParser {
                         : Math.max(0, Math.round(total / 36f)));
                 if (credits == 0 && total == 0 && !block.hasData) continue;
                 items.add(new CurriculumPlanItemRequest(
-                        index, subject, department, entry.getKey(), "",
+                        index, subject, department, entry.getKey(), moduleType,
                         credits, total, block.lecture, block.practice, block.lab,
                         block.self, block.control, assessments.getOrDefault(entry.getKey(), "")
                 ));
@@ -538,16 +556,35 @@ public class CurriculumExcelParser {
             return List.of();
         }
 
+        Integer indexColumn = mapping.get(Field.INDEX);
+        Integer moduleColumn = mapping.get(Field.MODULE);
         List<CurriculumPlanItemRequest> items = new ArrayList<>();
+        String currentBlock = "";
+        String currentPart = "";
         for (int rowIndex = headerBottom + 1; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
-            String subject = textAt(sheet, rowIndex, subjectColumn, formatter, merged);
+            String subject = rawTextAt(sheet, rowIndex, subjectColumn, formatter);
+            String index = indexColumn == null ? "" : rawTextAt(sheet, rowIndex, indexColumn, formatter);
+            String module = moduleColumn == null ? "" : textAt(sheet, rowIndex, moduleColumn, formatter, merged);
+            String sectionCandidate = !subject.isBlank() ? subject : (!index.isBlank() ? index : (!module.isBlank() ? module : firstNonEmptyBefore(sheet, rowIndex, subjectColumn, formatter, merged)));
+            boolean disciplineRow = isDisciplineIndex(index);
+
+            if (!disciplineRow) {
+                if (looksLikeSection(sectionCandidate)) {
+                    String[] ctx = applySectionContext(cleanSectionName(sectionCandidate), currentBlock, currentPart);
+                    currentBlock = ctx[0];
+                    currentPart = ctx[1];
+                }
+                continue;
+            }
             if (subject.isBlank()) continue;
+
+            String resolvedModule = !module.isBlank() ? module : composeModule(currentBlock, currentPart);
             items.add(new CurriculumPlanItemRequest(
-                    genericText(sheet, rowIndex, mapping.get(Field.INDEX), formatter, merged),
+                    index,
                     subject,
                     genericText(sheet, rowIndex, mapping.get(Field.DEPARTMENT), formatter, merged),
                     genericNumberOrNull(sheet, rowIndex, mapping.get(Field.SEMESTER), formatter, merged),
-                    genericText(sheet, rowIndex, mapping.get(Field.MODULE), formatter, merged),
+                    resolvedModule,
                     genericNumber(sheet, rowIndex, mapping.get(Field.CREDITS), formatter, merged),
                     genericNumber(sheet, rowIndex, mapping.get(Field.TOTAL_HOURS), formatter, merged),
                     genericNumber(sheet, rowIndex, mapping.get(Field.LECTURE), formatter, merged),
@@ -561,13 +598,81 @@ public class CurriculumExcelParser {
         return items;
     }
 
+    private boolean isDisciplineIndex(String index) {
+        if (index == null || index.isBlank()) return false;
+        String normalized = normalize(index);
+        // valid discipline index: contains Б1/Б2/Б3/ФТД and digits/dots; excludes pure section labels
+        if (looksLikeSection(index) && !normalized.matches(".*(б1|б2|б3|фтд).*\\d.*")) {
+            return false;
+        }
+        return normalized.matches(".*(б1|б2|б3|фтд).*");
+    }
+
+    private String[] applySectionContext(String section, String currentBlock, String currentPart) {
+        String normalized = normalize(section);
+        if (normalized.startsWith("блок")) {
+            return new String[] { section, "" };
+        }
+        if (normalized.startsWith("фтд") || normalized.startsWith("факультатив")) {
+            if (currentBlock.isBlank() || normalize(currentBlock).startsWith("блок") || normalize(currentBlock).startsWith("фтд")) {
+                return new String[] { "ФТД.Факультативы", "" };
+            }
+        }
+        if (normalized.contains("обязательнаячасть")) {
+            return new String[] { currentBlock, "Обязательная часть" };
+        }
+        if (normalized.contains("вариативнаячасть") || normalized.contains("частьформируемая")) {
+            return new String[] { currentBlock, "Вариативная часть" };
+        }
+        if (normalized.contains("практик") && !normalized.startsWith("блок")) {
+            return new String[] { currentBlock, section };
+        }
+        return new String[] { currentBlock, currentPart };
+    }
+
+    private String composeModule(String block, String part) {
+        String b = block == null ? "" : block.trim();
+        String p = part == null ? "" : part.trim();
+        if (!b.isBlank() && !p.isBlank()) return b + " / " + p;
+        if (!b.isBlank()) return b;
+        if (!p.isBlank()) return p;
+        return "";
+    }
+
     private boolean looksLikeSection(String subject) {
+        if (subject == null || subject.isBlank()) return false;
         String normalized = normalize(subject);
+        if (normalized.isBlank()) return false;
+        if (normalized.matches(".*(б1|б2|б3|фтд).*\\d.*") && normalized.contains(".")) {
+            // likely an index like Б1.О.01
+            return false;
+        }
         return normalized.startsWith("блок")
                 || normalized.equals("обязательнаячасть")
                 || normalized.equals("вариативнаячасть")
-                || normalized.startsWith("фтд")
-                || normalized.startsWith("факультатив");
+                || normalized.contains("частьформируемая")
+                || (normalized.startsWith("фтд") && !normalized.matches(".*фтд.*[вo].*\\d.*"))
+                || normalized.startsWith("факультатив")
+                || normalized.contains("государственнаяитоговая")
+                || normalized.contains("итоговаягосударственная")
+                || normalized.contains("итоговаяаттестация");
+    }
+
+    private String cleanSectionName(String value) {
+        if (value == null) return "";
+        return value
+                .replace("_x000D_", " ")
+                .replaceAll("\s+", " ")
+                .trim();
+    }
+
+    private String firstNonEmptyBefore(Sheet sheet, int rowIndex, int column, DataFormatter formatter,
+                                       Map<String, String> merged) {
+        for (int col = 0; col < column; col++) {
+            String text = textAt(sheet, rowIndex, col, formatter, merged);
+            if (!text.isBlank()) return text;
+        }
+        return "";
     }
 
     private Integer firstColumn(List<ColumnInfo> columns, Field field) {
@@ -626,13 +731,17 @@ public class CurriculumExcelParser {
 
     private String textAt(Sheet sheet, int rowIndex, int column, DataFormatter formatter,
                           Map<String, String> merged) {
-        Row row = sheet.getRow(rowIndex);
-        Cell cell = row == null ? null : row.getCell(column);
-        String text = cell == null ? "" : formatter.formatCellValue(cell).trim();
+        String text = rawTextAt(sheet, rowIndex, column, formatter);
         if (text.isBlank()) {
             text = merged.getOrDefault(key(rowIndex, column), "");
         }
         return text == null ? "" : text.trim();
+    }
+
+    private String rawTextAt(Sheet sheet, int rowIndex, int column, DataFormatter formatter) {
+        Row row = sheet.getRow(rowIndex);
+        Cell cell = row == null ? null : row.getCell(column);
+        return cell == null ? "" : formatter.formatCellValue(cell).trim();
     }
 
     private Map<String, String> mergedValues(Sheet sheet, DataFormatter formatter) {
