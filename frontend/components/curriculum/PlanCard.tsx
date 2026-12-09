@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
@@ -46,17 +46,17 @@ function renderCell(key: CurriculumColumnKey, item: CurriculumPlanItem): ReactNo
     case "index":
       return <span className="font-mono text-xs whitespace-nowrap">{item.index || "—"}</span>;
     case "subject":
-      return <span className="font-medium">{item.subjectName}</span>;
+      return <span className="block whitespace-normal break-words font-medium">{item.subjectName}</span>;
     case "department":
       return (
-        <span className="block max-w-[200px] text-[13px] text-[#6b7280]">
+        <span className="block max-w-[200px] whitespace-normal break-words text-[13px] text-[#6b7280]">
           {item.department || "—"}
         </span>
       );
     case "module":
       return (
         <span
-          className={`inline-block rounded-xl px-2.5 py-[3px] text-xs whitespace-nowrap ${moduleBadgeClass(item.moduleType)}`}
+          className={`inline-block max-w-full rounded-xl px-2.5 py-[3px] text-xs whitespace-normal break-words leading-5 ${moduleBadgeClass(item.moduleType)}`}
         >
           {item.moduleType}
         </span>
@@ -86,6 +86,14 @@ function renderCell(key: CurriculumColumnKey, item: CurriculumPlanItem): ReactNo
   }
 }
 
+function columnClass(key: CurriculumColumnKey): string {
+  if (key === "subject" || key === "module") return "w-[280px] min-w-[280px] max-w-[280px]";
+  if (key === "department") return "min-w-[180px]";
+  if (key === "index" || key === "assessmentForm") return "whitespace-nowrap";
+  if (NUMERIC_COLUMNS.has(key)) return "text-center tabular-nums whitespace-nowrap";
+  return "";
+}
+
 function formatScope(summary: CurriculumPlanSummary): string {
   return [
     summary.level,
@@ -106,6 +114,33 @@ export default function PlanCard({
   const [courseSelection, setCourseSelection] = useState<string[]>([]);
   const [semesterSelection, setSemesterSelection] = useState<string[] | null>(null);
   const [columns, setColumns] = useCurriculumColumns();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragState = useRef({ active: false, startX: 0, scrollLeft: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+
+  const onTablePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    dragState.current = { active: true, startX: event.clientX, scrollLeft: el.scrollLeft };
+    setIsDragging(true);
+    el.setPointerCapture(event.pointerId);
+  };
+
+  const onTablePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el || !dragState.current.active) return;
+    el.scrollLeft = dragState.current.scrollLeft - (event.clientX - dragState.current.startX);
+  };
+
+  const endTableDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (el && el.hasPointerCapture(event.pointerId)) {
+      el.releasePointerCapture(event.pointerId);
+    }
+    dragState.current.active = false;
+    setIsDragging(false);
+  };
 
   const planQuery = useQuery({
     queryKey: ["admin", "curriculum-plan", summary.id],
@@ -308,14 +343,24 @@ export default function PlanCard({
               фильтрах.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+            <div
+              ref={scrollRef}
+              onPointerDown={onTablePointerDown}
+              onPointerMove={onTablePointerMove}
+              onPointerUp={endTableDrag}
+              onPointerLeave={endTableDrag}
+              onPointerCancel={endTableDrag}
+              className={`max-h-[840px] overflow-auto ${
+                isDragging ? "cursor-grabbing select-none" : "cursor-grab"
+              }`}
+            >
+              <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-sm">
                 <thead>
                   <tr>
                     {visibleColumns.map((key) => (
                       <th
                         key={key}
-                        className="border-b border-[#e5e7eb] px-3.5 py-3 text-xs font-medium whitespace-nowrap text-[#6b7280]"
+                        className={`sticky top-0 z-10 border-b border-[#e5e7eb] bg-[#f9fafb] px-3.5 py-3 text-xs font-medium text-[#6b7280] ${columnClass(key)}`}
                       >
                         {LABELS[key]}
                       </th>
@@ -326,14 +371,12 @@ export default function PlanCard({
                   {filteredItems.map((item) => (
                     <tr
                       key={item.id}
-                      className="border-b border-[#e5e7eb] transition-colors even:bg-[#f9fafb] last:border-b-0 hover:bg-[#eff6ff]"
+                      className="transition-colors even:bg-[#f9fafb] hover:bg-[#eff6ff]"
                     >
                       {visibleColumns.map((key) => (
                         <td
                           key={key}
-                          className={`px-3.5 py-3 align-middle text-[#1f2937] ${
-                            NUMERIC_COLUMNS.has(key) ? "text-center tabular-nums" : ""
-                          }`}
+                          className={`border-b border-[#e5e7eb] px-3.5 py-3 align-middle text-[#1f2937] ${columnClass(key)}`}
                         >
                           {renderCell(key, item)}
                         </td>

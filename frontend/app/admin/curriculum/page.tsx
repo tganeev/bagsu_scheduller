@@ -210,7 +210,7 @@ export default function CurriculumPage() {
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-[calc(100vh-220px)]">
             {plans.map((plan) => (
               <PlanCard
                 key={plan.id}
