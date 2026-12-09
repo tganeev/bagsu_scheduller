@@ -155,3 +155,21 @@ export interface CurriculumImportSettings {
   planSheetName: string;
   ignoredSheets: string[];
 }
+
+
+export interface PublicScheduleButtonSetting {
+  key: string;
+  label: string;
+  view: "group" | "flow" | "faculty";
+  level: "" | "BACHELOR" | "MASTER";
+  form: "" | "Очная" | "Заочная" | "Очно-заочная";
+  faculty: string;
+}
+
+export interface PublicScheduleSettings {
+  defaultView: "group" | "flow" | "faculty";
+  defaultLevel: "" | "BACHELOR" | "MASTER";
+  defaultForm: "" | "Очная" | "Заочная" | "Очно-заочная";
+  defaultFaculty: string;
+  buttons: PublicScheduleButtonSetting[];
+}

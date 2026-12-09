@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { scheduleApi } from "@/lib/api";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
@@ -16,25 +17,92 @@ const MODES: { value: ScheduleViewMode; label: string }[] = [
   { value: "faculty", label: "Вид факультета" },
 ];
 
+const LEVEL_OPTIONS = [
+  { value: "", label: "Все уровни" },
+  { value: "BACHELOR", label: "Бакалавриат" },
+  { value: "MASTER", label: "Магистратура" },
+];
+const FORM_OPTIONS = [
+  { value: "", label: "Все формы" },
+  { value: "Очная", label: "Очная" },
+  { value: "Заочная", label: "Заочная" },
+  { value: "Очно-заочная", label: "Очно-заочная" },
+];
+
+function normalizeLevel(v: string | null): string {
+  if (!v) return "";
+  const u = v.toUpperCase();
+  if (u === "BACHELOR" || u === "MASTER") return u;
+  if (v === "bachelor") return "BACHELOR";
+  if (v === "master") return "MASTER";
+  return "";
+}
+function normalizeForm(v: string | null): string {
+  if (!v) return "";
+  const map: Record<string, string> = { fulltime: "Очная", extramural: "Заочная", parttime: "Очно-заочная", "Очная": "Очная", "Заочная": "Заочная", "Очно-заочная": "Очно-заочная" };
+  return map[v] ?? "";
+}
+function normalizeView(v: string | null): ScheduleViewMode | null {
+  return v === "flow" || v === "faculty" || v === "group" ? v : null;
+}
+function facultySlugMatches(faculty: string, param: string): boolean {
+  if (!param) return true;
+  if (faculty === param) return true;
+  const p = param.toLowerCase();
+  const f = faculty.toLowerCase();
+  if (p === "gmu") return f.includes("государ") || f.includes("муницип") || f.includes("управлен") || f.includes("эконом");
+  if (p === "law") return f.includes("юрид");
+  return f === p;
+}
+
 export default function SchedulePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50 p-8 text-center text-sm text-gray-500">Загрузка расписания…</div>}>
+      <SchedulePageInner />
+    </Suspense>
+  );
+}
+
+function SchedulePageInner() {
   const user = useAuthUser();
-  const [viewMode, setViewMode] = useState<ScheduleViewMode>("faculty");
-  const [groupId, setGroupId] = useState("");
-  const [faculty, setFaculty] = useState("");
-  const [course, setCourse] = useState(0);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const currentWeek = useCurrentWeek();
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
   const weekStart = weekOverride ?? currentWeek;
 
-  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
+  const viewParam = normalizeView(searchParams.get("view"));
+  const level = normalizeLevel(searchParams.get("level"));
+  const form = normalizeForm(searchParams.get("form"));
+  const facultyParam = searchParams.get("faculty") ?? "";
+  const groupIdParam = searchParams.get("groupId") ?? "";
+  const courseParam = Number(searchParams.get("course") ?? "0");
+  const hasAnyFilterParam = ["view", "level", "form", "faculty", "groupId", "course"].some((k) => searchParams.has(k));
+
+  const publicSettingsQuery = useQuery({
+    queryKey: ["public-schedule-settings"],
+    queryFn: scheduleApi.getPublicScheduleSettings,
+    enabled: !hasAnyFilterParam,
+    staleTime: 60_000,
+  });
+
+  const viewMode: ScheduleViewMode = viewParam ?? (publicSettingsQuery.data?.defaultView as ScheduleViewMode | undefined) ?? "faculty";
+  const effectiveLevel = level || (!searchParams.has("level") && !hasAnyFilterParam ? normalizeLevel(publicSettingsQuery.data?.defaultLevel ?? null) : "");
+  const effectiveForm = form || (!searchParams.has("form") && !hasAnyFilterParam ? normalizeForm(publicSettingsQuery.data?.defaultForm ?? null) : "");
+
+  const groupsQuery = useQuery({
+    queryKey: ["groups", effectiveLevel, effectiveForm],
+    queryFn: () => scheduleApi.getGroups({ level: effectiveLevel || undefined, form: effectiveForm || undefined }),
+  });
   const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: scheduleApi.getTimeSlots });
 
   const groups = useMemo(
-    () =>
-      [...(groupsQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    () => [...(groupsQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru")),
     [groupsQuery.data]
   );
   const timeSlots = timeSlotsQuery.data ?? [];
+
   const faculties = useMemo(
     () =>
       Array.from(new Set(groups.map((group) => group.faculty)))
@@ -42,36 +110,64 @@ export default function SchedulePage() {
         .sort((a, b) => a.localeCompare(b, "ru")),
     [groups]
   );
+
+  const resolvedFaculty = useMemo(() => {
+    const wanted = facultyParam || (!hasAnyFilterParam ? (publicSettingsQuery.data?.defaultFaculty ?? "") : "");
+    if (!wanted) return "";
+    if (faculties.includes(wanted)) return wanted;
+    return faculties.find((f) => facultySlugMatches(f, wanted)) ?? "";
+  }, [faculties, facultyParam, hasAnyFilterParam, publicSettingsQuery.data?.defaultFaculty]);
+
+  const activeFaculty = resolvedFaculty || (faculties.length > 0 ? faculties[0] : "");
+
+  const facultyGroups = useMemo(
+    () => groups.filter((group) => !activeFaculty || group.faculty === activeFaculty).sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    [groups, activeFaculty]
+  );
+
   const courses = useMemo(
     () =>
       Array.from(
-        new Set(
-          groups
-            .map((group) => group.course)
-            .filter((value): value is number => typeof value === "number")
-        )
+        new Set(facultyGroups.map((group) => group.course).filter((value): value is number => typeof value === "number"))
       ).sort((a, b) => a - b),
-    [groups]
+    [facultyGroups]
   );
 
-  const activeGroupId = groupId || groups[0]?.id || "";
-  const activeFaculty = faculty || faculties[0] || "";
-  const activeCourse = courses.includes(course) ? course : courses[0] ?? 0;
-  const selectedGroup = groups.find((group) => group.id === activeGroupId);
-  const facultyGroups = useMemo(
-    () =>
-      groups
-        .filter((group) => group.faculty === activeFaculty)
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [groups, activeFaculty]
-  );
+  const activeGroupId = facultyGroups.some((g) => g.id === groupIdParam) ? groupIdParam : (facultyGroups[0]?.id ?? "");
+  const activeCourse = courses.includes(courseParam) ? courseParam : (courses[0] ?? 0);
+
+  const updateParams = (patch: Record<string, string | undefined>, mode: "push" | "replace" = "push") => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined || v === "") params.delete(k);
+      else params.set(k, v);
+    }
+    const url = `${pathname}?${params.toString()}`;
+    if (mode === "push") router.push(url, { scroll: false });
+    else router.replace(url, { scroll: false });
+  };
+
+  // Sync resolved faculty slug -> real name and ensure defaults exist in URL.
+  useEffect(() => {
+    if (!hasAnyFilterParam && publicSettingsQuery.isLoading) return;
+    const patch: Record<string, string | undefined> = {};
+    if (!searchParams.get("view")) patch.view = viewMode;
+    if (!searchParams.has("level") && effectiveLevel) patch.level = effectiveLevel;
+    if (!searchParams.has("form") && effectiveForm) patch.form = effectiveForm;
+    if (resolvedFaculty && (facultyParam || (!hasAnyFilterParam && publicSettingsQuery.data?.defaultFaculty)) && resolvedFaculty !== facultyParam) patch.faculty = resolvedFaculty;
+    if (viewMode === "group" && activeGroupId && groupIdParam !== activeGroupId) patch.groupId = activeGroupId;
+    if (viewMode === "flow" && activeCourse > 0 && String(courseParam) !== String(activeCourse)) patch.course = String(activeCourse);
+    if (viewMode !== "group" && groupIdParam) patch.groupId = undefined;
+    if (viewMode !== "flow" && searchParams.get("course")) patch.course = undefined;
+    if (Object.keys(patch).length > 0) updateParams(patch, "replace");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode, resolvedFaculty, facultyParam, activeGroupId, activeCourse, groupIdParam, courseParam, groupsQuery.data, hasAnyFilterParam, publicSettingsQuery.isLoading, publicSettingsQuery.data, effectiveLevel, effectiveForm]);
+
   const flowGroups = useMemo(
-    () =>
-      groups
-        .filter((group) => group.course === activeCourse)
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [groups, activeCourse]
+    () => facultyGroups.filter((group) => group.course === activeCourse).sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    [facultyGroups, activeCourse]
   );
+  const selectedGroup = facultyGroups.find((group) => group.id === activeGroupId);
   const visibleGroups =
     viewMode === "group"
       ? selectedGroup
@@ -84,10 +180,11 @@ export default function SchedulePage() {
     viewMode === "group" ? activeGroupId : viewMode === "faculty" ? activeFaculty : activeCourse;
   const queryEnabled =
     Boolean(weekStart) &&
+    !groupsQuery.isLoading &&
     (viewMode === "group" ? Boolean(activeGroupId) : viewMode === "faculty" ? Boolean(activeFaculty) : activeCourse > 0);
 
   const scheduleQuery = useQuery({
-    queryKey: ["public-schedule", viewMode, activeTarget, weekStart],
+    queryKey: ["public-schedule", viewMode, activeTarget, weekStart, effectiveLevel, effectiveForm],
     queryFn: () => {
       if (viewMode === "group") {
         return scheduleApi.getWeek(activeGroupId, weekStart, "PUBLISHED");
@@ -101,6 +198,21 @@ export default function SchedulePage() {
     },
     enabled: queryEnabled,
   });
+
+  const loadingSettings = !hasAnyFilterParam && publicSettingsQuery.isLoading;
+  const noGroups = !groupsQuery.isLoading && groups.length === 0;
+  const noSelection = !groupsQuery.isLoading && groups.length > 0 && (
+    (viewMode === "group" && !activeGroupId) ||
+    (viewMode === "faculty" && !activeFaculty) ||
+    (viewMode === "flow" && (!activeFaculty || activeCourse <= 0))
+  );
+
+  const setLevel = (v: string) => updateParams({ level: v || undefined, faculty: undefined, groupId: undefined, course: undefined });
+  const setForm = (v: string) => updateParams({ form: v || undefined, faculty: undefined, groupId: undefined, course: undefined });
+  const setFaculty = (v: string) => updateParams({ faculty: v || undefined, groupId: undefined, course: undefined });
+  const setViewMode = (v: ScheduleViewMode) => updateParams({ view: v, groupId: v === "group" ? activeGroupId || undefined : undefined, course: v === "flow" ? (activeCourse > 0 ? String(activeCourse) : undefined) : undefined });
+  const setGroupId = (v: string) => updateParams({ groupId: v || undefined });
+  const setCourse = (v: number) => updateParams({ course: v > 0 ? String(v) : undefined });
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 font-sans md:p-8">
@@ -134,52 +246,53 @@ export default function SchedulePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Уровень
+              <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value)} className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500">
+                {LEVEL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Форма
+              <select value={effectiveForm} onChange={(e) => setForm(e.target.value)} className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500">
+                {FORM_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Факультет
+              <select value={activeFaculty} onChange={(e) => setFaculty(e.target.value)} disabled={faculties.length === 0} className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100">
+                {faculties.length === 0 ? <option value="">Нет факультетов</option> : null}
+                {faculties.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+
             {viewMode === "group" ? (
               <label className="flex items-center gap-2 text-sm text-gray-600">
                 Группа
-                <select
-                  value={activeGroupId}
-                  onChange={(event) => setGroupId(event.target.value)}
-                  className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
-                >
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
+                <select value={activeGroupId} onChange={(e) => setGroupId(e.target.value)} disabled={facultyGroups.length === 0} className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100">
+                  {facultyGroups.length === 0 ? <option value="">Нет групп</option> : null}
+                  {facultyGroups.map((group) => (
+                    <option key={group.id} value={group.id}>{group.name}</option>
                   ))}
                 </select>
               </label>
-            ) : viewMode === "faculty" ? (
-              <label className="flex items-center gap-2 text-sm text-gray-600">
-                Факультет
-                <select
-                  value={activeFaculty}
-                  onChange={(event) => setFaculty(event.target.value)}
-                  className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
-                >
-                  {faculties.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
+            ) : null}
+
+            {viewMode === "flow" ? (
               <label className="flex items-center gap-2 text-sm text-gray-600">
                 Поток
-                <select
-                  value={activeCourse}
-                  onChange={(event) => setCourse(Number(event.target.value))}
-                  className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
-                >
+                <select value={activeCourse} onChange={(e) => setCourse(Number(e.target.value))} disabled={courses.length === 0} className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100">
+                  {courses.length === 0 ? <option value={0}>Нет курсов</option> : null}
                   {courses.map((item) => (
-                    <option key={item} value={item}>
-                      {item} курс
-                    </option>
+                    <option key={item} value={item}>{item} курс</option>
                   ))}
                 </select>
               </label>
-            )}
+            ) : null}
 
             <div className="flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 p-1">
               <button
@@ -225,9 +338,13 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {!queryEnabled || scheduleQuery.isPending ? (
+        {loadingSettings || groupsQuery.isLoading || (queryEnabled && scheduleQuery.isPending) ? (
           <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
             Загрузка расписания…
+          </div>
+        ) : noGroups || noSelection ? (
+          <div className="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+            Нет групп по выбранным критериям
           </div>
         ) : scheduleQuery.isError ? (
           <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">

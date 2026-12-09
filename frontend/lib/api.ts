@@ -101,6 +101,8 @@ export const scheduleApi = {
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return fetchApi<string[]>(`/admin/faculties${suffix}`);
   },
+
+  getPublicScheduleSettings: () => fetchApi<import("@/types/admin").PublicScheduleSettings>("/public/schedule-settings"),
   getTeachers: () => fetchApi<Teacher[]>("/teachers"),
   getSubjects: () => fetchApi<Subject[]>("/subjects"),
   getRooms: () => fetchApi<Room[]>("/rooms"),

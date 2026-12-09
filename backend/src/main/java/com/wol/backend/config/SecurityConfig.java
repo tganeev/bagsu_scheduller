@@ -35,6 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/schedule/**",
+                                "/api/public/schedule-settings",
                                 "/api/groups/**",
                                 "/api/teachers/**",
                                 "/api/subjects/**",
@@ -63,7 +64,8 @@ public class SecurityConfig {
                                 "/api/rooms/**",
                                 "/api/time-slots/**").hasAnyRole("ADMIN", "SCHEDULER")
                         .requestMatchers("/api/teacher/**").hasAnyRole("TEACHER", "ADMIN")
-                        .requestMatchers("/api/admin/users/**", "/api/admin/roles/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/users/**", "/api/admin/roles/**", "/api/admin/public-schedule-settings/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/public-schedule-settings").hasRole("ADMIN")
                         .requestMatchers("/api/admin/conducted-schedule/**")
                                 .hasAnyRole("ADMIN", "DEAN", "SCHEDULER")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**")

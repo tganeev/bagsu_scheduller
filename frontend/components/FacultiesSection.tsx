@@ -1,7 +1,10 @@
 "use client";
 
-import { ReactNode, useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation"; // <-- Импортируем роутер
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { scheduleApi } from "@/lib/api";
+import type { PublicScheduleButtonSetting } from "@/types/admin";
 
 // --- Иконки (SVG) ---
 const DocumentIcon = () => (
@@ -26,17 +29,6 @@ const BusIcon = () => (
     <path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/>
     <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/>
     <circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>
-  </svg>
-);
-
-const CalendarIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
-    <line x1="16" x2="16" y1="2" y2="6"/>
-    <line x1="8" x2="8" y1="2" y2="6"/>
-    <line x1="3" x2="21" y1="10" y2="10"/>
-    <path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>
-    <path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>
   </svg>
 );
 
@@ -75,17 +67,17 @@ const BuildingIcon = () => (
 
 // --- Компоненты ---
 
-function FormBox({ icon, title, onClick, isActive }: { icon: ReactNode; title: string; onClick?: () => void; isActive?: boolean }) {
+function FormBox({ icon, title, href }: { icon: ReactNode; title: string; href: string }) {
   return (
-    <button
-      onClick={onClick}
-      className={`w-52 border-2 ${isActive ? 'border-blue-500 bg-[#f0f7ff]' : 'border-gray-600 bg-[#e5e5e5]'} px-2 py-3 flex flex-col items-center justify-center text-center shadow-sm transition-all relative z-10`}
+    <Link
+      href={href}
+      className="w-52 border-2 border-gray-600 bg-[#e5e5e5] px-2 py-3 flex flex-col items-center justify-center text-center shadow-sm transition-all relative z-10 hover:border-blue-500 hover:bg-[#f0f7ff]"
     >
       <div className="flex items-center text-[14px] font-bold text-gray-900 leading-tight">
         {icon}
         <span className="whitespace-pre-wrap">{title}</span>
       </div>
-    </button>
+    </Link>
   );
 }
 
@@ -113,74 +105,28 @@ function FacultySection({ icon, title, children }: { icon: ReactNode; title: str
   );
 }
 
-// Выпадающий список без ромбика
-function FloatingFileList({ files, onClose, triggerRef }: { files: { title: string; subtitle: string }[]; onClose: () => void; triggerRef: React.RefObject<HTMLDivElement | null> }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const router = useRouter();
+function fallbackHref(facultyId: string, levelId: string, formId: string) {
+  const params = new URLSearchParams({ faculty: facultyId, level: levelId, form: formId, view: "faculty" });
+  return `/public/schedule?${params.toString()}`;
+}
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      // Проверяем, что клик был не по меню и не по кнопке, которая его открыла
-      if (
-        ref.current && !ref.current.contains(event.target as Node) &&
-        (!triggerRef.current || !triggerRef.current.contains(event.target as Node))
-      ) {
-        onClose();
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [onClose, triggerRef]);
-
-  const handleFileClick = (index: number) => {
-    // Если нажата первая кнопка, переходим на страницу расписания
-    if (index === 0) {
-      router.push("/schedule");
-    } else {
-      // Для остальных кнопок - заглушка
-      alert("Эта страница еще в разработке");
-    }
-  };
-
-  return (
-    <div
-      ref={ref}
-      className="absolute top-1/2 -translate-y-1/2 left-[105%] flex flex-col gap-3 w-72 z-50 ml-4"
-    >
-      {files.map((file, idx) => (
-        <button
-          key={idx}
-          onClick={() => handleFileClick(idx)}
-          className="relative w-full text-left bg-gradient-to-r from-[#1e40af] to-[#172554] text-white rounded-lg shadow-md hover:shadow-lg hover:from-[#1e3a8a] hover:to-[#1e3a8a] transition-all duration-200 animate-in fade-in slide-in-from-left-2 flex items-center p-3 gap-3"
-          style={{ animationDelay: `${idx * 60}ms`, animationFillMode: 'both' }}
-        >
-          <div className="flex-shrink-0 bg-white/20 p-1.5 rounded">
-            <CalendarIcon />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[13px] font-medium opacity-90">{file.title}</span>
-            <span className="text-sm font-semibold leading-tight">{file.subtitle}</span>
-          </div>
-        </button>
-      ))}
-    </div>
-  );
+function hrefForButton(btn: PublicScheduleButtonSetting | undefined, fallback: string) {
+  if (!btn) return fallback;
+  const params = new URLSearchParams();
+  params.set("view", btn.view || "faculty");
+  if (btn.level) params.set("level", btn.level);
+  if (btn.form) params.set("form", btn.form);
+  if (btn.faculty) params.set("faculty", btn.faculty);
+  return `/public/schedule?${params.toString()}`;
 }
 
 export default function FacultiesSection() {
-  const [activeForm, setActiveForm] = useState<string | null>(null);
-  const buttonRef = useRef<HTMLDivElement>(null); // Реф для кнопки, чтобы не закрывать меню при клике на нее
-
-  const toggleForm = (id: string) => {
-    setActiveForm((prev) => (prev === id ? null : id));
-  };
-
-  const scheduleFiles = [
-    { title: "Расписание:", subtitle: "1 курс — 23—28 ноября" },
-    { title: "Расписание:", subtitle: "Магистратура — 30 ноября — 2 декабря" },
-    { title: "Расписание:", subtitle: "Магистратура — 23—28 ноября" },
-    { title: "Расписание:", subtitle: "1 курс — 30 ноября — 5 декабря" },
-  ];
+  const settingsQuery = useQuery({
+    queryKey: ["public-schedule-settings"],
+    queryFn: scheduleApi.getPublicScheduleSettings,
+    staleTime: 60_000,
+  });
+  const byKey = new Map((settingsQuery.data?.buttons ?? []).map((b) => [b.key, b]));
 
   const renderForms = (facultyId: string, levelId: string) => {
     const forms = [
@@ -192,27 +138,11 @@ export default function FacultiesSection() {
     return (
       <>
         {forms.map((form) => {
-          const uniqueId = `${facultyId}-${levelId}-${form.id}`;
-          const isActive = activeForm === uniqueId;
-          // Привязываем реф только к кнопке "Очная форма обучения"
-          const isRefNeeded = facultyId === "gmu" && levelId === "bachelor" && form.id === "fulltime";
-
+          const key = `${facultyId}-${levelId}-${form.id}`;
+          const href = hrefForButton(byKey.get(key), fallbackHref(facultyId, levelId, form.id));
           return (
-            <div key={form.id} className="relative flex justify-center" ref={isRefNeeded ? buttonRef : null}>
-              <FormBox
-                icon={form.icon}
-                title={form.title}
-                isActive={isActive}
-                onClick={() => toggleForm(uniqueId)}
-              />
-
-              {isActive && isRefNeeded && (
-                <FloatingFileList
-                  files={scheduleFiles}
-                  onClose={() => setActiveForm(null)}
-                  triggerRef={buttonRef}
-                />
-              )}
+            <div key={form.id} className="relative flex justify-center">
+              <FormBox icon={form.icon} title={form.title} href={href} />
             </div>
           );
         })}

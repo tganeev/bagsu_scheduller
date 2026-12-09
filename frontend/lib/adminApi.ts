@@ -93,6 +93,14 @@ export const adminApi = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+
+  getPublicScheduleSettings: () =>
+    fetchApi<import("@/types/admin").PublicScheduleSettings>("/admin/public-schedule-settings"),
+  updatePublicScheduleSettings: (payload: import("@/types/admin").PublicScheduleSettings) =>
+    fetchApi<import("@/types/admin").PublicScheduleSettings>("/admin/public-schedule-settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   downloadCurriculumImportTemplate: async () => {
     const blob = await fetchApiBlob("/admin/curriculum/import-template");
     const url = URL.createObjectURL(blob);

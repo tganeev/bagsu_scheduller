@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, ShieldCheck, Users } from "lucide-react";
+import { CalendarRange, FileSpreadsheet, ShieldCheck, Users } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
 import { useAuthUser } from "@/lib/authStorage";
 import RolePermissionsPanel from "@/components/settings/RolePermissionsPanel";
 import UsersSettings from "@/components/settings/UsersSettings";
 import ImportSettingsPanel from "@/components/settings/ImportSettingsPanel";
+import PublicScheduleSettingsPanel from "@/components/settings/PublicScheduleSettingsPanel";
 
-type Tab = "users" | "roles" | "import";
+type Tab = "users" | "roles" | "import" | "public-schedule";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -98,6 +99,22 @@ export default function SettingsPage() {
               <FileSpreadsheet size={16} />
               Настройки импорта
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab("public-schedule");
+                setNotice("");
+              }}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                tab === "public-schedule"
+                  ? "bg-[#eff6ff] text-[#1d4ed8]"
+                  : "text-[#6b7280] hover:bg-[#f9fafb] hover:text-[#111827]"
+              }`}
+            >
+              <CalendarRange size={16} />
+              Публичное расписание
+            </button>
           </div>
         </div>
 
@@ -157,8 +174,10 @@ export default function SettingsPage() {
               )}
             </div>
           </section>
-        ) : (
+        ) : tab === "import" ? (
           <ImportSettingsPanel />
+        ) : (
+          <PublicScheduleSettingsPanel />
         )}
       </div>
     </div>
