@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   flexRender,
@@ -11,6 +11,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { adminApi } from "@/lib/adminApi";
+import { formatWeekRange } from "@/lib/date";
 import type { ConductedLesson, ConductedStatus } from "@/types/conducted";
 
 function mondayISO(date: Date) {
@@ -35,7 +36,7 @@ export default function ConductedControlPage() {
     queryFn: () => adminApi.getConductedSchedule(weekStart),
   });
 
-  const lessons = scheduleQuery.data ?? [];
+  const lessons = useMemo(() => scheduleQuery.data ?? [], [scheduleQuery.data]);
   const conducted = lessons.filter((lesson) => lesson.status === "CONDUCTED").length;
 
   const updateMutation = useMutation({
@@ -58,7 +59,11 @@ export default function ConductedControlPage() {
     },
   });
 
-  const columns: ColumnDef<ConductedLesson>[] = [
+  const updateStatus = updateMutation.mutate;
+  const updating = updateMutation.isPending;
+
+  const columns = useMemo<ColumnDef<ConductedLesson>[]>(
+    () => [
     {
       header: "Занятие",
       id: "lesson",
@@ -108,9 +113,9 @@ export default function ConductedControlPage() {
         return (
           <select
             value={lesson.status}
-            disabled={updateMutation.isPending}
+            disabled={updating}
             onChange={(event) =>
-              updateMutation.mutate({
+              updateStatus({
                 entryId: lesson.id,
                 status: event.target.value as ConductedStatus,
               })
@@ -127,7 +132,9 @@ export default function ConductedControlPage() {
         );
       },
     },
-  ];
+    ],
+    [updating, updateStatus],
+  );
 
   const table = useReactTable({
     data: lessons,
@@ -155,7 +162,7 @@ export default function ConductedControlPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setWeekStart(shiftWeek(weekStart, -1));
+                  setWeekStart((current) => shiftWeek(current, -1));
                   setNotice("");
                 }}
                 className="rounded-lg border border-[#e5e7eb] bg-white p-2 text-[#374151] hover:bg-[#f9fafb]"
@@ -164,12 +171,12 @@ export default function ConductedControlPage() {
                 <ChevronLeft size={16} />
               </button>
               <span className="min-w-[120px] text-center text-sm font-medium text-[#111827]">
-                {format(parseISO(weekStart), "dd.MM.yyyy")}
+                {formatWeekRange(weekStart)}
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  setWeekStart(shiftWeek(weekStart, 1));
+                  setWeekStart((current) => shiftWeek(current, 1));
                   setNotice("");
                 }}
                 className="rounded-lg border border-[#e5e7eb] bg-white p-2 text-[#374151] hover:bg-[#f9fafb]"
