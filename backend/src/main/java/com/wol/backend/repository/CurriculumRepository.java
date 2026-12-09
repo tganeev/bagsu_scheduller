@@ -15,4 +15,10 @@ public interface CurriculumRepository extends JpaRepository<CurriculumEntry, UUI
 
     @org.springframework.data.jpa.repository.Query("SELECT c FROM CurriculumEntry c JOIN FETCH c.group JOIN FETCH c.subject WHERE c.group.faculty = :faculty")
     List<CurriculumEntry> findByGroupFaculty(@org.springframework.data.repository.query.Param("faculty") String faculty);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("DELETE FROM CurriculumEntry c WHERE c.group.curriculumPlan IS NOT NULL")
+    int deleteLegacyEntriesForGroupsWithAssignedPlan();
+
+    void deleteByGroupId(UUID groupId);
 }

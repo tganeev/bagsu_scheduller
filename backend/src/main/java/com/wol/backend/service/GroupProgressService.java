@@ -3,7 +3,6 @@ package com.wol.backend.service;
 import com.wol.backend.dto.groups.GroupProgressResponse;
 import com.wol.backend.dto.groups.GroupProgressResponse.Item;
 import com.wol.backend.dto.groups.GroupProgressResponse.Period;
-import com.wol.backend.entity.CurriculumEntry;
 import com.wol.backend.entity.CurriculumPlan;
 import com.wol.backend.entity.CurriculumPlanItem;
 import com.wol.backend.entity.Group;
@@ -139,6 +138,9 @@ public class GroupProgressService {
                 ? null
                 : curriculumPlanRepository.findById(request.curriculumPlanId())
                         .orElseThrow(() -> new NotFoundException("Учебный план не найден")));
+        if (group.getCurriculumPlan() != null && group.getId() != null) {
+            curriculumRepository.deleteByGroupId(group.getId());
+        }
     }
 
     private GroupProgressResponse.Summary toSummary(Group group, LocalDate today) {
@@ -166,6 +168,10 @@ public class GroupProgressService {
     }
 
     private Computation compute(Group group, LocalDate today, PlanData plan) {
+        if (plan.planId() == null) {
+            Period empty = new Period(0, 0, 0, 0, 0, 0);
+            return new Computation(empty, empty, empty, empty, List.of());
+        }
         List<ScheduleEntry> entries = scheduleEntryRepository.findByGroupId(group.getId());
         Map<UUID, Integer> actualByEntry = actualHoursByEntry(group.getId());
 
@@ -304,19 +310,10 @@ public class GroupProgressService {
                     plan.getProfile(), plan.getEducationForm(), plan.getYear(), items);
         }
 
-        int semester = currentSemester(safeCourse(group.getCourse()), today);
-        List<PlanItemData> items = curriculumRepository.findByGroupIdOrderBySubjectNameAsc(group.getId()).stream()
-                .map(entry -> oldPlanItem(entry, semester))
-                .toList();
-        return new PlanData(null, null, "Учебный план группы", null, group.getStudyForm(), null, items);
+        // Legacy curriculum entries are not considered an assigned учебный план.
+        return new PlanData(null, null, null, null, group.getStudyForm(), null, List.of());
     }
 
-    private PlanItemData oldPlanItem(CurriculumEntry entry, int semester) {
-        String subjectName = entry.getSubject() == null ? "Без названия" : entry.getSubject().getName();
-        return new PlanItemData(
-                entry.getId(), null, subjectName, null, semester, "Обязательная", 0,
-                entry.getTotalHours(), entry.getLectureHours(), entry.getPracticeHours(), 0, 0, 0, "—");
-    }
 
     private int currentSemester(int course, LocalDate today) {
         Month month = today.getMonth();

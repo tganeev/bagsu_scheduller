@@ -56,13 +56,13 @@
 </td>
 <td>
 <div class="infoBox">
-<div class="counter">0</div>
+<div class="counter">1</div>
 <p>skipped</p>
 </div>
 </td>
 <td>
 <div class="infoBox duration">
-<div class="counter">0.770s</div>
+<div class="counter">0.510s</div>
 <p>duration</p>
 </div>
 </td>
@@ -71,7 +71,7 @@
 </div>
 </td>
 <td>
-<div class="infoBox success successRate">
+<div class="infoBox skipped successRate">
 <div class="percent">100%</div>
 <p>successful</p>
 </div>
@@ -79,6 +79,46 @@
 </tr>
 </table>
 </div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">Skipped</a>
+</li>
+<li>
+<a class="" href="#">All</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Skipped</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="skipped">
+<a href="importsProvidedPlxWorkbookWhenAvailable().html">importsProvidedPlxWorkbookWhenAvailable()</a>
+</td>
+<td class="path" hidden="">importsProvidedPlxWorkbookWhenAvailable()</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td data-sort-value="6">0.006s</td>
+<td class="skipped" data-sort-value="100">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tab">
+<h2>All</h2>
 <table class="test-results sortable">
 <thead>
 <tr>
@@ -98,7 +138,7 @@
 <td>1</td>
 <td>0</td>
 <td>0</td>
-<td data-sort-value="31">0.031s</td>
+<td data-sort-value="35">0.035s</td>
 <td class="success" data-sort-value="100">100%</td>
 </tr>
 <tr>
@@ -107,7 +147,7 @@
 <td>1</td>
 <td>0</td>
 <td>0</td>
-<td data-sort-value="5">0.005s</td>
+<td data-sort-value="6">0.006s</td>
 <td class="success" data-sort-value="100">100%</td>
 </tr>
 <tr>
@@ -116,17 +156,19 @@
 <td>1</td>
 <td>0</td>
 <td>0</td>
-<td data-sort-value="378">0.378s</td>
+<td data-sort-value="389">0.389s</td>
 <td class="success" data-sort-value="100">100%</td>
 </tr>
 <tr>
-<td class="success">importsProvidedPlxWorkbookWhenAvailable()</td>
+<td class="skipped">
+<a href="importsProvidedPlxWorkbookWhenAvailable().html">importsProvidedPlxWorkbookWhenAvailable()</a>
+</td>
 <td class="path" hidden="">importsProvidedPlxWorkbookWhenAvailable()</td>
 <td>1</td>
 <td>0</td>
-<td>0</td>
-<td data-sort-value="281">0.281s</td>
-<td class="success" data-sort-value="100">100%</td>
+<td>1</td>
+<td data-sort-value="6">0.006s</td>
+<td class="skipped" data-sort-value="100">100%</td>
 </tr>
 <tr>
 <td class="success">skipsSectionHeadersUsesModuleContextAndDedupesOnReimport()</td>
@@ -141,16 +183,18 @@
 </table>
 </div>
 </div>
+</div>
+</div>
 <div class="tab">
 <h2>standard output</h2>
 <span class="code">
 <div class="clipboard-copy-btn-container">
 <button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-com.wol.backend.service.CurriculumPlanServiceTest">Copy</button>
 </div>
-<pre id="root-0-test-stdout-com.wol.backend.service.CurriculumPlanServiceTest">2026-12-09T16:02:45.360+05:00  INFO 3265794 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-09T16:02:45.367+05:00  INFO 3265794 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
-2026-12-09T16:02:45.368+05:00  INFO 3265794 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-09T16:02:45.368+05:00  INFO 3265794 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+<pre id="root-0-test-stdout-com.wol.backend.service.CurriculumPlanServiceTest">2026-12-09T20:02:33.294+05:00  INFO 3303713 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-09T20:02:33.301+05:00  INFO 3303713 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+2026-12-09T20:02:33.302+05:00  INFO 3303713 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-09T20:02:33.303+05:00  INFO 3303713 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
 </pre>
 </span>
 </div>
@@ -164,7 +208,7 @@
 <input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
 </label>
 </div>Generated by 
-<a href="https://www.gradle.org">Gradle 9.8.2</a> at Dec 9, 2026, 4:02:46 PM</p>
+<a href="https://www.gradle.org">Gradle 9.8.2</a> at Dec 9, 2026, 8:02:34 PM</p>
 </div>
 </div>
 </body>

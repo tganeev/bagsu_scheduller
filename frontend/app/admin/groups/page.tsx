@@ -160,7 +160,7 @@ export default function GroupsPage() {
           </span>
         );
       case "week":
-        return group.week.plannedHours > 0 ? (
+        return hasPlan(group) && group.week.plannedHours > 0 ? (
           <DoubleProgressBar period={group.week} />
         ) : (
           <span className="text-xs text-[#9ca3af]">—</span>

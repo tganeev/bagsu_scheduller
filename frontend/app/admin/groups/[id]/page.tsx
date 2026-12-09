@@ -402,9 +402,9 @@ export default function GroupDetailPage() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <ProgressCard
             label="За текущую неделю"
-            period={group.week.plannedHours > 0 ? group.week : null}
+            period={group.curriculumPlanId && group.week.plannedHours > 0 ? group.week : null}
             hint="Пн–Вс"
-            empty="На текущую неделю нет запланированных пар"
+            empty={group.curriculumPlanId ? "На текущую неделю нет запланированных пар" : "Учебный план не назначен"}
           />
           <ProgressCard
             label="За текущий семестр"
