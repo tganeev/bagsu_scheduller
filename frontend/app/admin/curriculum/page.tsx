@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Upload } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
+import MultiSelect from "@/components/curriculum/MultiSelect";
 import { adminApi } from "@/lib/adminApi";
 import { itemToPayload } from "@/lib/curriculum";
 import type {
@@ -31,12 +32,65 @@ export default function CurriculumPage() {
   const [formError, setFormError] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [facultyFilter, setFacultyFilter] = useState<string[]>([]);
+  const [directionFilter, setDirectionFilter] = useState<string[]>([]);
+  const [formFilter, setFormFilter] = useState<string[]>([]);
+  const [yearFilter, setYearFilter] = useState<string[]>([]);
 
   const plansQuery = useQuery({
     queryKey: PLAN_QUERY_KEY,
     queryFn: adminApi.getCurriculumPlans,
   });
-  const plans = plansQuery.data ?? [];
+  const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
+
+  const facultyOptions = useMemo(() => {
+    const values = new Set<string>();
+    plans.forEach((plan) => {
+      const raw = (plan.profile || "").trim();
+      if (raw) values.add(raw.split(/[,(]/)[0].trim());
+    });
+    return Array.from(values).filter(Boolean).sort((a, b) => a.localeCompare(b, "ru"));
+  }, [plans]);
+
+  const directionOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          plans
+            .map((plan) => (plan.directionCode ? `${plan.directionCode} ${plan.directionName}` : plan.directionName).trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b, "ru")),
+    [plans],
+  );
+
+  const formOptions = useMemo(
+    () => Array.from(new Set(plans.map((plan) => plan.educationForm).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ru")),
+    [plans],
+  );
+  const yearOptions = useMemo(
+    () => Array.from(new Set(plans.map((plan) => plan.year).filter((year): year is number => typeof year === "number"))).sort((a, b) => b - a),
+    [plans],
+  );
+
+  const filteredPlans = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return plans.filter((plan) => {
+      const directionLabel = (plan.directionCode ? `${plan.directionCode} ${plan.directionName}` : plan.directionName).trim();
+      const haystack = [plan.directionCode, plan.directionName, plan.profile, plan.educationForm, plan.year?.toString()]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const faculty = (plan.profile || "").split(/[,(]/)[0].trim();
+      if (query && !haystack.includes(query)) return false;
+      if (facultyFilter.length > 0 && !facultyFilter.includes(faculty)) return false;
+      if (directionFilter.length > 0 && !directionFilter.includes(directionLabel)) return false;
+      if (formFilter.length > 0 && !formFilter.includes(plan.educationForm)) return false;
+      if (yearFilter.length > 0 && !yearFilter.includes(String(plan.year ?? ""))) return false;
+      return true;
+    });
+  }, [plans, search, facultyFilter, directionFilter, formFilter, yearFilter]);
 
   const invalidatePlans = async (id?: string) => {
     await queryClient.invalidateQueries({ queryKey: PLAN_QUERY_KEY });
@@ -143,43 +197,89 @@ export default function CurriculumPage() {
     <div className="min-h-[calc(100vh-64px)] bg-[#f8f9fa] p-4 md:p-6">
       <div className="mx-auto max-w-[1200px]">
         <header className="mb-4 rounded-[10px] border border-[#e5e7eb] bg-white px-5 py-5 shadow-sm md:px-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-xl font-bold text-[#1f2937]">Учебные планы</h1>
-              <p className="mt-1 text-[13px] text-[#6b7280]">
-                Библиотека планов: дисциплины, семестры и объём нагрузки.
-              </p>
+          <h1 className="text-[28px] font-bold leading-tight text-[#1f2937]">Учебные планы</h1>
+
+          <div className="mt-4">
+            <div className="relative">
+              <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9ca3af]" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Поиск по названию, коду, направлению..."
+                className="w-full rounded-lg border border-[#e5e7eb] bg-[#f9fafb] py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#3b82f6] focus:bg-white"
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice("");
-                  setImportOpen(true);
-                }}
-                className="flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-[7px] text-sm hover:bg-[#f9fafb]"
-              >
-                <Upload size={15} />
-                <span>Импортировать</span>
-              </button>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="flex items-center gap-2 rounded-lg border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[7px] text-sm font-medium text-white hover:bg-[#2563eb]"
-              >
-                <Plus size={15} />
-                <span>Добавить план</span>
-              </button>
+
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+              <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="block">
+                  <span className="mb-1 block text-xs font-medium text-[#6b7280]">Факультет</span>
+                  <MultiSelect
+                    label="Факультет"
+                    options={facultyOptions.map((value) => ({ value, label: value }))}
+                    selected={facultyFilter}
+                    onChange={setFacultyFilter}
+                    emptyText="все"
+                  />
+                </div>
+                <div className="block">
+                  <span className="mb-1 block text-xs font-medium text-[#6b7280]">Направление</span>
+                  <MultiSelect
+                    label="Направление"
+                    options={directionOptions.map((value) => ({ value, label: value }))}
+                    selected={directionFilter}
+                    onChange={setDirectionFilter}
+                    emptyText="все"
+                  />
+                </div>
+                <div className="block">
+                  <span className="mb-1 block text-xs font-medium text-[#6b7280]">Форма обучения</span>
+                  <MultiSelect
+                    label="Форма обучения"
+                    options={formOptions.map((value) => ({ value, label: value }))}
+                    selected={formFilter}
+                    onChange={setFormFilter}
+                    emptyText="все"
+                  />
+                </div>
+                <div className="block">
+                  <span className="mb-1 block text-xs font-medium text-[#6b7280]">Год набора</span>
+                  <MultiSelect
+                    label="Год набора"
+                    options={yearOptions.map((value) => ({ value: String(value), label: String(value) }))}
+                    selected={yearFilter}
+                    onChange={setYearFilter}
+                    emptyText="все"
+                  />
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openCreate}
+                  className="flex items-center gap-2 rounded-lg border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[9px] text-sm font-medium text-white hover:bg-[#2563eb]"
+                >
+                  <Plus size={15} />
+                  <span>Добавить план</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice("");
+                    setImportOpen(true);
+                  }}
+                  className="flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-[9px] text-sm hover:bg-[#f9fafb]"
+                >
+                  <Upload size={15} />
+                  <span>Импортировать</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <p className="mt-3 text-xs text-[#9ca3af]">
-            Поддерживаются файлы JSON, XLSX и XLS. Для Excel используются листы
-            «Титул» и «План»; остальные листы игнорируются.
-          </p>
-
           {notice ? (
-            <div className="mt-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+            <div className="mt-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
               {notice}
             </div>
           ) : null}
@@ -193,13 +293,15 @@ export default function CurriculumPage() {
           <div className="rounded-[10px] border border-red-200 bg-white px-8 py-10 text-center text-sm text-red-600 shadow-sm">
             {messageOf(plansQuery.error, "Не удалось загрузить учебные планы")}
           </div>
-        ) : plans.length === 0 ? (
+        ) : filteredPlans.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-[#d1d5db] bg-white px-8 py-12 text-center shadow-sm">
             <div className="text-base font-semibold text-[#1f2937]">
-              Учебные планы пока не добавлены
+              {plans.length === 0 ? "Учебные планы пока не добавлены" : "Ничего не найдено"}
             </div>
             <p className="mt-1 text-sm text-[#6b7280]">
-              Импортируйте готовый план из JSON или Excel либо создайте новый вручную.
+              {plans.length === 0
+                ? "Импортируйте готовый план из JSON или Excel либо создайте новый вручную."
+                : "Измените условия поиска или фильтры."}
             </p>
             <button
               type="button"
@@ -211,7 +313,7 @@ export default function CurriculumPage() {
           </div>
         ) : (
           <div className="space-y-4 pb-[calc(100vh-220px)]">
-            {plans.map((plan) => (
+            {filteredPlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 summary={plan}

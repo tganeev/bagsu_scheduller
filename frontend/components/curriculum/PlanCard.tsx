@@ -115,30 +115,47 @@ export default function PlanCard({
   const [semesterSelection, setSemesterSelection] = useState<string[] | null>(null);
   const [columns, setColumns] = useCurriculumColumns();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const dragState = useRef({ active: false, startX: 0, scrollLeft: 0 });
+  const dragState = useRef({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0, moved: false });
   const [isDragging, setIsDragging] = useState(false);
 
   const onTablePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, select, textarea, a, [role='button']")) return;
     const el = scrollRef.current;
     if (!el) return;
-    dragState.current = { active: true, startX: event.clientX, scrollLeft: el.scrollLeft };
-    setIsDragging(true);
-    el.setPointerCapture(event.pointerId);
+    dragState.current = {
+      active: true,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+      moved: false,
+    };
   };
 
   const onTablePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const el = scrollRef.current;
     if (!el || !dragState.current.active) return;
-    el.scrollLeft = dragState.current.scrollLeft - (event.clientX - dragState.current.startX);
+    const dx = event.clientX - dragState.current.startX;
+    const dy = event.clientY - dragState.current.startY;
+    if (!dragState.current.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    if (!dragState.current.moved) {
+      dragState.current.moved = true;
+      setIsDragging(true);
+      el.setPointerCapture(event.pointerId);
+    }
+    el.scrollLeft = dragState.current.scrollLeft - dx;
+    el.scrollTop = dragState.current.scrollTop - dy;
   };
 
   const endTableDrag = (event: PointerEvent<HTMLDivElement>) => {
     const el = scrollRef.current;
-    if (el && el.hasPointerCapture(event.pointerId)) {
+    if (el && dragState.current.moved && el.hasPointerCapture(event.pointerId)) {
       el.releasePointerCapture(event.pointerId);
     }
     dragState.current.active = false;
+    dragState.current.moved = false;
     setIsDragging(false);
   };
 

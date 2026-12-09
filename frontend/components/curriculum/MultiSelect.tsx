@@ -14,6 +14,8 @@ interface MultiSelectProps {
   selected: string[];
   onChange: (next: string[]) => void;
   align?: "left" | "right";
+  emptyText?: string;
+  className?: string;
 }
 
 export default function MultiSelect({
@@ -22,6 +24,8 @@ export default function MultiSelect({
   selected,
   onChange,
   align = "left",
+  emptyText = "не выбрано",
+  className = "",
 }: MultiSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -50,7 +54,7 @@ export default function MultiSelect({
 
   const buttonLabel =
     selectedLabels.length === 0
-      ? `${label}: не выбрано`
+      ? `${label}: ${emptyText}`
       : selectedLabels.length === 1
         ? `${label}: ${selectedLabels[0]}`
         : `${label}: выбрано ${selectedLabels.length}`;
@@ -64,11 +68,11 @@ export default function MultiSelect({
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${className}`}>
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className={`flex min-w-[140px] items-center justify-between gap-2 rounded-lg border bg-white px-3 py-[7px] text-sm transition-colors ${
+        className={`flex w-full min-w-[140px] items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm transition-colors ${
           open ? "border-[#3b82f6]" : "border-[#e5e7eb] hover:border-[#3b82f6]"
         }`}
         aria-haspopup="listbox"
