@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck, Users } from "lucide-react";
+import { FileSpreadsheet, ShieldCheck, Users } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
 import { useAuthUser } from "@/lib/authStorage";
 import RolePermissionsPanel from "@/components/settings/RolePermissionsPanel";
 import UsersSettings from "@/components/settings/UsersSettings";
+import ImportSettingsPanel from "@/components/settings/ImportSettingsPanel";
 
-type Tab = "users" | "roles";
+type Tab = "users" | "roles" | "import";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -82,6 +83,21 @@ export default function SettingsPage() {
               <ShieldCheck size={16} />
               Роли и доступы
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("import");
+                setNotice("");
+              }}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                tab === "import"
+                  ? "bg-[#eff6ff] text-[#1d4ed8]"
+                  : "text-[#6b7280] hover:bg-[#f9fafb] hover:text-[#111827]"
+              }`}
+            >
+              <FileSpreadsheet size={16} />
+              Настройки импорта
+            </button>
           </div>
         </div>
 
@@ -89,7 +105,7 @@ export default function SettingsPage() {
           <section className="rounded-[10px] border border-[#e5e7eb] bg-white p-5 shadow-sm md:p-6">
             <UsersSettings />
           </section>
-        ) : (
+        ) : tab === "roles" ? (
           <section className="space-y-4">
             {notice ? (
               <div className="rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2 text-sm text-[#166534]">
@@ -141,6 +157,8 @@ export default function SettingsPage() {
               )}
             </div>
           </section>
+        ) : (
+          <ImportSettingsPanel />
         )}
       </div>
     </div>

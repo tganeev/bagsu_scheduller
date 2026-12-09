@@ -1,7 +1,9 @@
-import { fetchApi } from "@/lib/api";
+import { fetchApi, fetchApiBlob } from "@/lib/api";
 import type {
   CurriculumItem,
   CurriculumPayload,
+  CurriculumImportResult,
+  CurriculumImportSettings,
   CurriculumPlanDetail,
   CurriculumPlanPayload,
   CurriculumPlanSummary,
@@ -74,6 +76,36 @@ export const adminApi = {
       method: "POST",
       body: form,
     });
+  },
+  importCurriculumPlanExcel: (file: File, curriculumId?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    const query = curriculumId ? `?curriculumId=${encodeURIComponent(curriculumId)}` : "";
+    return fetchApi<CurriculumImportResult>(`/admin/curriculum/import-excel${query}`, {
+      method: "POST",
+      body: form,
+    });
+  },
+  getCurriculumImportSettings: () =>
+    fetchApi<CurriculumImportSettings>("/admin/curriculum/import-settings"),
+  updateCurriculumImportSettings: (payload: CurriculumImportSettings) =>
+    fetchApi<CurriculumImportSettings>("/admin/curriculum/import-settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  downloadCurriculumImportTemplate: async () => {
+    const blob = await fetchApiBlob("/admin/curriculum/import-template");
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "curriculum-import-template.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   },
 
   getTeachers: () => fetchApi<Teacher[]>("/teachers"),

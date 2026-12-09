@@ -3,6 +3,7 @@ package com.wol.backend.service;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -110,4 +113,168 @@ class CurriculumPlanServiceTest {
         assertThat(detail.items().getFirst().semester()).isEqualTo(2);
         assertThat(detail.items().getFirst().assessmentForm()).isEqualTo("Экзамен");
     }
+
+    @Test
+    void importsPlxStyleWorkbookWithTitleMetadataAndSemesterBlocks() throws Exception {
+        byte[] bytes;
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            Sheet title = workbook.createSheet("Титул");
+            title.createRow(0).createCell(0).setCellValue("40.04.01");
+            title.getRow(0).createCell(1).setCellValue("Юриспруденция");
+            Row profile = title.createRow(1);
+            profile.createCell(0).setCellValue("Программа магистратуры:");
+            profile.createCell(1).setCellValue("Частное право и разрешение споров");
+            title.createRow(2).createCell(0).setCellValue("Форма обучения: Очная");
+            Row year = title.createRow(3);
+            year.createCell(0).setCellValue("Год начала подготовки (по учебному плану)");
+            year.createCell(1).setCellValue(2026);
+            title.createRow(4).createCell(0).setCellValue("Квалификация: Магистр");
+
+            Sheet sheet = workbook.createSheet("План");
+            Row headersTop = sheet.createRow(0);
+            headersTop.createCell(3).setCellValue("Формы пром. атт.");
+            headersTop.createCell(7).setCellValue("з.е.");
+            headersTop.createCell(10).setCellValue("Итого акад.часов");
+            headersTop.createCell(15).setCellValue("Курс 1");
+            headersTop.createCell(27).setCellValue("Курс 2");
+            headersTop.createCell(39).setCellValue("Закрепленная кафедра");
+
+            Row semesters = sheet.createRow(1);
+            semesters.createCell(15).setCellValue("Семестр 1");
+            semesters.createCell(21).setCellValue("Семестр 2");
+            semesters.createCell(27).setCellValue("Семестр 3");
+
+            Row header = sheet.createRow(2);
+            String[] headers = {
+                    "Считать в плане", "Индекс", "Наименование", "Экзамен", "Зачет", "Зачет с оц.", "КР",
+                    "Экспертное", "Факт", "Часов в з.е.", "Экспертное", "По плану", "Конт. раб.", "СР",
+                    "Контроль", "з.е.", "Лек", "Лаб", "Пр", "СР", "Контроль", "з.е.", "Лек", "Лаб",
+                    "Пр", "СР", "Контроль", "з.е.", "Лек", "Лаб", "Пр", "СР", "Контроль", "Код",
+                    "Наименование", "Компетенции"
+            };
+            for (int index = 0; index < headers.length; index++) {
+                header.createCell(index).setCellValue(headers[index]);
+            }
+
+            Row first = sheet.createRow(3);
+            first.createCell(0).setCellValue("+");
+            first.createCell(1).setCellValue("Б1.О.01");
+            first.createCell(2).setCellValue("Дисциплина 1");
+            first.createCell(3).setCellValue(1);
+            first.createCell(4).setCellValue(2);
+            first.createCell(7).setCellValue(6);
+            first.createCell(8).setCellValue(6);
+            first.createCell(10).setCellValue(216);
+            first.createCell(11).setCellValue(216);
+            first.createCell(15).setCellValue(3);
+            first.createCell(16).setCellValue(10);
+            first.createCell(18).setCellValue(14);
+            first.createCell(19).setCellValue(68);
+            first.createCell(20).setCellValue(16);
+            first.createCell(21).setCellValue(3);
+            first.createCell(22).setCellValue(10);
+            first.createCell(24).setCellValue(14);
+            first.createCell(25).setCellValue(68);
+            first.createCell(26).setCellValue(16);
+            first.createCell(40).setCellValue("Кафедра 1");
+            first.createCell(41).setCellValue("УК-1");
+
+            Row section = sheet.createRow(4);
+            section.createCell(0).setCellValue("Обязательная часть");
+
+            Row second = sheet.createRow(5);
+            second.createCell(1).setCellValue("Б1.В.01");
+            second.createCell(2).setCellValue("Дисциплина 2");
+            second.createCell(4).setCellValue(3);
+            second.createCell(7).setCellValue(3);
+            second.createCell(8).setCellValue(3);
+            second.createCell(10).setCellValue(108);
+            second.createCell(11).setCellValue(108);
+            second.createCell(27).setCellValue(3);
+            second.createCell(28).setCellValue(10);
+            second.createCell(30).setCellValue(14);
+            second.createCell(31).setCellValue(84);
+            second.createCell(40).setCellValue("Кафедра 2");
+
+            Sheet ignored = workbook.createSheet("ПланСвод");
+            ignored.createRow(0).createCell(0).setCellValue("Сводные данные");
+
+            workbook.write(output);
+            bytes = output.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "plan.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes);
+
+        var result = service.importExcel(file, null);
+        assertThat(result.importedItems()).isEqualTo(3);
+        assertThat(result.semestersFound()).isEqualTo(3);
+        assertThat(result.ignoredSheets()).contains("ПланСвод");
+        assertThat(result.plan().directionCode()).isEqualTo("40.04.01");
+        assertThat(result.plan().directionName()).isEqualTo("Юриспруденция");
+        assertThat(result.plan().profile()).isEqualTo("Частное право и разрешение споров");
+        assertThat(result.plan().educationForm()).isEqualTo("Очная");
+        assertThat(result.plan().level()).isEqualTo("Магистратура");
+        assertThat(result.plan().year()).isEqualTo(2026);
+        assertThat(result.plan().totalCredits()).isEqualTo(9);
+        assertThat(result.plan().items()).hasSize(3);
+
+        var firstSemester = result.plan().items().stream()
+                .filter(item -> item.subjectName().equals("Дисциплина 1") && item.semester() == 1)
+                .findFirst()
+                .orElseThrow();
+        assertThat(firstSemester.credits()).isEqualTo(3);
+        assertThat(firstSemester.totalHours()).isEqualTo(108);
+        assertThat(firstSemester.assessmentForm()).isEqualTo("Экзамен");
+
+        var secondSemester = result.plan().items().stream()
+                .filter(item -> item.subjectName().equals("Дисциплина 1") && item.semester() == 2)
+                .findFirst()
+                .orElseThrow();
+        assertThat(secondSemester.assessmentForm()).isEqualTo("Зачет");
+
+        var thirdSemester = result.plan().items().stream()
+                .filter(item -> item.subjectName().equals("Дисциплина 2"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(thirdSemester.semester()).isEqualTo(3);
+        assertThat(thirdSemester.totalHours()).isEqualTo(108);
+        assertThat(thirdSemester.moduleType()).isEqualTo("Вариативная");
+    }
+
+
+    @Test
+    void importsProvidedPlxWorkbookWhenAvailable() throws Exception {
+        Path sample;
+        try (var files = Files.list(Path.of("."))) {
+            sample = files.filter(path -> path.getFileName().toString().startsWith("УП ")
+                            && path.getFileName().toString().endsWith(".xlsx"))
+                    .findFirst()
+                    .orElse(null);
+        }
+        Assumptions.assumeTrue(sample != null, "Пример PLX-файла не найден");
+        MockMultipartFile file = new MockMultipartFile(
+                "file", sample.getFileName().toString(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                Files.readAllBytes(sample));
+
+        var result = service.importExcel(file, null);
+
+        assertThat(result.plan().directionCode()).isEqualTo("40.04.01");
+        assertThat(result.plan().directionName()).isEqualTo("Юриспруденция");
+        assertThat(result.plan().profile()).isEqualTo("Частное право и разрешение споров");
+        assertThat(result.plan().educationForm()).isEqualTo("Очная");
+        assertThat(result.plan().year()).isEqualTo(2026);
+        assertThat(result.plan().items()).isNotEmpty();
+        assertThat(result.semestersFound()).isGreaterThanOrEqualTo(4);
+        assertThat(result.plan().items().stream()
+                .anyMatch(item -> "Б1.О.11".equals(item.index()) && item.semester() == 1))
+                .isTrue();
+        assertThat(result.plan().items().stream()
+                .anyMatch(item -> "Б1.О.11".equals(item.index()) && item.semester() == 2))
+                .isTrue();
+    }
+
 }

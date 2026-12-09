@@ -9,6 +9,7 @@ public record CurriculumPlanDetail(
         String directionName,
         String profile,
         String educationForm,
+        String level,
         Integer year,
         Integer totalCredits,
         List<CurriculumPlanItemDto> items

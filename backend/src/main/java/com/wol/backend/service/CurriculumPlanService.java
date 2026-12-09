@@ -1,5 +1,6 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.curriculum.CurriculumImportResult;
 import com.wol.backend.dto.curriculum.CurriculumPlanDetail;
 import com.wol.backend.dto.curriculum.CurriculumPlanItemDto;
 import com.wol.backend.dto.curriculum.CurriculumPlanItemRequest;
@@ -31,13 +32,16 @@ public class CurriculumPlanService {
     private final CurriculumPlanRepository repository;
     private final ObjectMapper objectMapper;
     private final CurriculumExcelParser excelParser;
+    private final CurriculumImportSettingsService importSettingsService;
 
     public CurriculumPlanService(CurriculumPlanRepository repository,
                                  ObjectMapper objectMapper,
-                                 CurriculumExcelParser excelParser) {
+                                 CurriculumExcelParser excelParser,
+                                 CurriculumImportSettingsService importSettingsService) {
         this.repository = repository;
         this.objectMapper = objectMapper;
         this.excelParser = excelParser;
+        this.importSettingsService = importSettingsService;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +60,7 @@ public class CurriculumPlanService {
     public CurriculumPlanSummary create(CurriculumPlanRequest request) {
         CurriculumPlan plan = new CurriculumPlan();
         applyMetadata(plan, request.directionCode(), request.directionName(), request.profile(),
-                request.educationForm(), request.year(), request.totalCredits());
+                request.educationForm(), request.level(), request.year(), request.totalCredits());
         replaceItems(plan, request.items() == null ? List.of() : request.items());
         applyDefaultTotalCredits(plan);
         return toSummary(repository.save(plan));
@@ -66,7 +70,7 @@ public class CurriculumPlanService {
     public CurriculumPlanSummary update(UUID id, CurriculumPlanRequest request) {
         CurriculumPlan plan = find(id);
         applyMetadata(plan, request.directionCode(), request.directionName(), request.profile(),
-                request.educationForm(), request.year(), request.totalCredits());
+                request.educationForm(), request.level(), request.year(), request.totalCredits());
         replaceItems(plan, request.items() == null ? List.of() : request.items());
         applyDefaultTotalCredits(plan);
         return toSummary(repository.save(plan));
@@ -102,22 +106,66 @@ public class CurriculumPlanService {
             }
         }
         if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-            List<CurriculumPlanItemRequest> items = excelParser.parse(file);
-            if (items.isEmpty()) {
-                throw new IllegalArgumentException("В Excel-файле не найдено ни одной дисциплины");
-            }
-            CurriculumPlan plan = targetId == null ? null : find(targetId);
-            if (plan == null) {
-                plan = new CurriculumPlan();
-                plan.setDirectionName("Импортированный учебный план");
-                plan.setEducationForm("Очная");
-                plan.setYear(Year.now().getValue());
-            }
-            replaceItems(plan, items);
-            applyDefaultTotalCredits(plan);
-            return List.of(toSummary(repository.save(plan)));
+            CurriculumExcelParser.ParsedPlan parsed = parseExcel(file);
+            CurriculumPlan plan = saveParsed(parsed, targetId);
+            return List.of(toSummary(plan));
         }
         throw new IllegalArgumentException("Поддерживаются файлы .json, .xlsx и .xls");
+    }
+
+    @Transactional
+    public CurriculumImportResult importExcel(MultipartFile file, UUID targetId) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Файл не выбран");
+        }
+        String name = Optional.ofNullable(file.getOriginalFilename()).orElse("").toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
+            throw new IllegalArgumentException("Для импорта Excel выберите файл .xlsx или .xls");
+        }
+        CurriculumExcelParser.ParsedPlan parsed = parseExcel(file);
+        CurriculumPlan plan = saveParsed(parsed, targetId);
+        return new CurriculumImportResult(
+                toDetail(plan),
+                parsed.items().size(),
+                parsed.semestersFound(),
+                parsed.ignoredSheets(),
+                parsed.warnings()
+        );
+    }
+
+    private CurriculumExcelParser.ParsedPlan parseExcel(MultipartFile file) {
+        var settings = importSettingsService.get();
+        CurriculumExcelParser.ParsedPlan parsed = excelParser.parse(
+                file, settings.titleSheetName(), settings.planSheetName());
+        if (parsed.items().isEmpty()) {
+            throw new IllegalArgumentException("В Excel-файле не найдено ни одной дисциплины");
+        }
+        return parsed;
+    }
+
+    private CurriculumPlan saveParsed(CurriculumExcelParser.ParsedPlan parsed, UUID targetId) {
+        CurriculumPlan plan = targetId != null
+                ? find(targetId)
+                : findMatching(parsed).orElseGet(CurriculumPlan::new);
+        boolean isNew = plan.getId() == null;
+        if (isNew) {
+            plan.setDirectionName("Импортированный учебный план");
+            plan.setEducationForm("Очная");
+            plan.setYear(Year.now().getValue());
+        }
+        applyMetadata(plan, parsed.directionCode(), parsed.directionName(), parsed.profile(),
+                parsed.educationForm(), parsed.level(), parsed.year(), null);
+        replaceItems(plan, parsed.items());
+        applyDefaultTotalCredits(plan);
+        return repository.save(plan);
+    }
+
+    private Optional<CurriculumPlan> findMatching(CurriculumExcelParser.ParsedPlan parsed) {
+        if (parsed.directionCode() == null || parsed.directionName() == null || parsed.year() == null) {
+            return Optional.empty();
+        }
+        return repository.findByDirectionCodeAndDirectionNameAndProfileAndYear(
+                parsed.directionCode(), parsed.directionName(), parsed.profile(), parsed.year());
     }
 
     @Transactional
@@ -140,7 +188,7 @@ public class CurriculumPlanService {
                     ? find(targetId)
                     : findMatching(data).orElseGet(CurriculumPlan::new);
             applyMetadata(plan, data.directionCode(), data.directionName(), data.profile(),
-                    data.educationForm(), data.year(), data.totalCredits());
+                    data.educationForm(), data.level(), data.year(), data.totalCredits());
             replaceItems(plan, data.items());
             applyDefaultTotalCredits(plan);
             result.add(toSummary(repository.save(plan)));
@@ -185,6 +233,7 @@ public class CurriculumPlanService {
         String directionName = firstText(root, "directionName", "name", "direction_name");
         String profile = firstText(root, "profile");
         String educationForm = firstText(root, "educationForm", "education_form");
+        String level = firstText(root, "level", "educationLevel", "qualification");
         Integer year = firstInt(root, "year", "admissionYear");
         Integer totalCredits = firstInt(root, "totalCredits", "total_credits");
 
@@ -217,7 +266,7 @@ public class CurriculumPlanService {
                 }
             }
         }
-        return new PlanData(directionCode, directionName, profile, educationForm, year, totalCredits, items);
+        return new PlanData(directionCode, directionName, profile, educationForm, level, year, totalCredits, items);
     }
 
     private void parseSemesterMap(JsonNode semesters, List<CurriculumPlanItemRequest> items) {
@@ -277,11 +326,13 @@ public class CurriculumPlanService {
     }
 
     private void applyMetadata(CurriculumPlan plan, String directionCode, String directionName,
-                               String profile, String educationForm, Integer year, Integer totalCredits) {
+                               String profile, String educationForm, String level,
+                               Integer year, Integer totalCredits) {
         if (directionCode != null) plan.setDirectionCode(clean(directionCode));
         if (directionName != null) plan.setDirectionName(defaultText(directionName, "Без названия"));
         if (profile != null) plan.setProfile(clean(profile));
         if (educationForm != null) plan.setEducationForm(defaultText(educationForm, "Очная"));
+        if (level != null) plan.setLevel(clean(level));
         if (year != null) plan.setYear(year);
         if (totalCredits != null) plan.setTotalCredits(totalCredits);
         if (plan.getDirectionName() == null) plan.setDirectionName("Без названия");
@@ -307,6 +358,7 @@ public class CurriculumPlanService {
                 plan.getDirectionName(),
                 plan.getProfile(),
                 plan.getEducationForm(),
+                plan.getLevel(),
                 plan.getYear(),
                 plan.getTotalCredits(),
                 items.size(),
@@ -342,6 +394,7 @@ public class CurriculumPlanService {
                 plan.getDirectionName(),
                 plan.getProfile(),
                 plan.getEducationForm(),
+                plan.getLevel(),
                 plan.getYear(),
                 plan.getTotalCredits(),
                 items
@@ -430,6 +483,7 @@ public class CurriculumPlanService {
             String directionName,
             String profile,
             String educationForm,
+            String level,
             Integer year,
             Integer totalCredits,
             List<CurriculumPlanItemRequest> items

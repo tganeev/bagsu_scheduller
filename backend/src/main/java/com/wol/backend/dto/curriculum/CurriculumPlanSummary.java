@@ -8,6 +8,7 @@ public record CurriculumPlanSummary(
         String directionName,
         String profile,
         String educationForm,
+        String level,
         Integer year,
         Integer totalCredits,
         int itemCount,

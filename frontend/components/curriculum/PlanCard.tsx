@@ -24,7 +24,6 @@ import ColumnSettings from "@/components/curriculum/ColumnSettings";
 
 interface PlanCardProps {
   summary: CurriculumPlanSummary;
-  defaultOpen?: boolean;
   onAddItem: (plan: CurriculumPlanDetail) => void;
   onEditPlan: (plan: CurriculumPlanDetail) => void;
 }
@@ -89,19 +88,21 @@ function renderCell(key: CurriculumColumnKey, item: CurriculumPlanItem): ReactNo
 
 function formatScope(summary: CurriculumPlanSummary): string {
   return [
+    summary.level,
     summary.profile || "Профиль не указан",
     `${summary.educationForm} форма обучения`,
     summary.year ? `набор ${summary.year} года` : "год набора не указан",
-  ].join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export default function PlanCard({
   summary,
-  defaultOpen = false,
   onAddItem,
   onEditPlan,
 }: PlanCardProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const [courseSelection, setCourseSelection] = useState<string[]>([]);
   const [semesterSelection, setSemesterSelection] = useState<string[] | null>(null);
   const [columns, setColumns] = useCurriculumColumns();

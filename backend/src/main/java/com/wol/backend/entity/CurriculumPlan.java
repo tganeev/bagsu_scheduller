@@ -26,6 +26,7 @@ public class CurriculumPlan {
     private String directionName;
     private String profile;
     private String educationForm;
+    private String level;
     @Column(name = "admission_year")
     private Integer year;
     private Integer totalCredits;
@@ -44,6 +45,8 @@ public class CurriculumPlan {
     public void setProfile(String profile) { this.profile = profile; }
     public String getEducationForm() { return educationForm; }
     public void setEducationForm(String educationForm) { this.educationForm = educationForm; }
+    public String getLevel() { return level; }
+    public void setLevel(String level) { this.level = level; }
     public Integer getYear() { return year; }
     public void setYear(Integer year) { this.year = year; }
     public Integer getTotalCredits() { return totalCredits; }

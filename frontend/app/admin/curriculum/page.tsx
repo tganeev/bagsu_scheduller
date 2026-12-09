@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Upload } from "lucide-react";
 import { adminApi } from "@/lib/adminApi";
 import { itemToPayload } from "@/lib/curriculum";
 import type {
+  CurriculumImportResult,
   CurriculumPlanDetail,
   CurriculumPlanItemPayload,
   CurriculumPlanPayload,
 } from "@/types/admin";
 import PlanCard from "@/components/curriculum/PlanCard";
+import CurriculumImportModal from "@/components/curriculum/CurriculumImportModal";
 import PlanMetaModal from "@/components/curriculum/PlanMetaModal";
 import PlanItemModal from "@/components/curriculum/PlanItemModal";
 
@@ -27,7 +29,7 @@ export default function CurriculumPage() {
   const [metaModal, setMetaModal] = useState<MetaModalState | null>(null);
   const [itemPlan, setItemPlan] = useState<CurriculumPlanDetail | null>(null);
   const [formError, setFormError] = useState("");
-  const [importError, setImportError] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
   const plansQuery = useQuery({
@@ -103,32 +105,6 @@ export default function CurriculumPage() {
     onError: (error) => setFormError(messageOf(error, "Не удалось добавить дисциплину")),
   });
 
-  const importMutation = useMutation({
-    mutationFn: (file: File) => adminApi.importCurriculumPlanFile(file),
-    onSuccess: async (result) => {
-      await invalidatePlans();
-      setImportError("");
-      setNotice(
-        result.length === 1
-          ? "Учебный план импортирован."
-          : `Импортировано учебных планов: ${result.length}.`,
-      );
-    },
-    onError: (error) => {
-      setNotice("");
-      setImportError(messageOf(error, "Не удалось импортировать учебный план"));
-    },
-  });
-
-  const handleImport = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setImportError("");
-    setNotice("");
-    importMutation.mutate(file);
-  };
-
   const openCreate = () => {
     setFormError("");
     setMetaModal({ mode: "create" });
@@ -175,17 +151,17 @@ export default function CurriculumPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-[7px] text-sm hover:bg-[#f9fafb]">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice("");
+                  setImportOpen(true);
+                }}
+                className="flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-[7px] text-sm hover:bg-[#f9fafb]"
+              >
                 <Upload size={15} />
-                <span>{importMutation.isPending ? "Импорт…" : "Импортировать"}</span>
-                <input
-                  type="file"
-                  accept=".json,.xlsx,.xls"
-                  className="sr-only"
-                  onChange={handleImport}
-                  disabled={importMutation.isPending}
-                />
-              </label>
+                <span>Импортировать</span>
+              </button>
               <button
                 type="button"
                 onClick={openCreate}
@@ -198,15 +174,10 @@ export default function CurriculumPage() {
           </div>
 
           <p className="mt-3 text-xs text-[#9ca3af]">
-            Поддерживаются файлы JSON, XLSX и XLS. Для Excel используется шаблон с
-            колонками «Индекс», «Дисциплина», «Семестр», «З.е.» и часами нагрузки.
+            Поддерживаются файлы JSON, XLSX и XLS. Для Excel используются листы
+            «Титул» и «План»; остальные листы игнорируются.
           </p>
 
-          {importError ? (
-            <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {importError}
-            </div>
-          ) : null}
           {notice ? (
             <div className="mt-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
               {notice}
@@ -240,11 +211,10 @@ export default function CurriculumPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {plans.map((plan, index) => (
+            {plans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 summary={plan}
-                defaultOpen={index === 0}
                 onAddItem={openAddItem}
                 onEditPlan={openEdit}
               />
@@ -252,6 +222,20 @@ export default function CurriculumPage() {
           </div>
         )}
       </div>
+
+      {importOpen ? (
+        <CurriculumImportModal
+          onClose={() => setImportOpen(false)}
+          onImported={async (result: CurriculumImportResult | undefined) => {
+            await invalidatePlans();
+            setNotice(
+              result
+                ? `Импортировано ${result.importedItems} дисциплин. Найдено ${result.semestersFound} семестров.`
+                : "Учебный план импортирован.",
+            );
+          }}
+        />
+      ) : null}
 
       {metaModal ? (
         <PlanMetaModal

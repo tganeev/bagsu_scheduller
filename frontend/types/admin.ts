@@ -75,6 +75,7 @@ export interface CurriculumPlanSummary {
   directionName: string;
   profile: string | null;
   educationForm: string;
+  level: string | null;
   year: number | null;
   totalCredits: number;
   itemCount: number;
@@ -108,6 +109,7 @@ export interface CurriculumPlanDetail {
   directionName: string;
   profile: string | null;
   educationForm: string;
+  level: string | null;
   year: number | null;
   totalCredits: number;
   items: CurriculumPlanItem[];
@@ -134,7 +136,22 @@ export interface CurriculumPlanPayload {
   directionName: string;
   profile: string;
   educationForm: string;
+  level?: string | null;
   year: number;
   totalCredits: number;
   items: CurriculumPlanItemPayload[];
+}
+
+export interface CurriculumImportResult {
+  plan: CurriculumPlanDetail;
+  importedItems: number;
+  semestersFound: number;
+  ignoredSheets: string[];
+  warnings: string[];
+}
+
+export interface CurriculumImportSettings {
+  titleSheetName: string;
+  planSheetName: string;
+  ignoredSheets: string[];
 }

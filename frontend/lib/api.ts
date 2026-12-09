@@ -62,6 +62,29 @@ export async function fetchApi<T = unknown>(
   return text ? (JSON.parse(text) as T) : (undefined as T);
 }
 
+
+export async function fetchApiBlob(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<Blob> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const headers: HeadersInit = {
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new ApiError(
+      errorData.message || "API request failed",
+      response.status,
+      errorData.conflicts || []
+    );
+  }
+  return response.blob();
+}
+
 export const scheduleApi = {
   getGroups: () => fetchApi<Group[]>("/groups"),
   getTeachers: () => fetchApi<Teacher[]>("/teachers"),

@@ -7,6 +7,7 @@ public record CurriculumPlanRequest(
         String directionName,
         String profile,
         String educationForm,
+        String level,
         Integer year,
         Integer totalCredits,
         List<CurriculumPlanItemRequest> items
