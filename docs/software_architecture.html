@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Архитектура ИС «Расписание»</title>
+<style>
+  :root{
+    --blue:#3b82f6; --green:#10b981; --amber:#d97706; --violet:#8b5cf6;
+    --ink:#1f2937; --muted:#64748b; --border:#e5e7eb;
+    --arch-b:#fff7cc; --arch-b-s:#d6b656;
+    --arch-a:#dae8fc; --arch-a-s:#6c8ebf;
+    --arch-t:#d5e8d4; --arch-t-s:#82b366;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#f4f6fa;color:var(--ink)}
+  header{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;padding:22px 32px}
+  header h1{font-size:1.35rem;font-weight:600}
+  header p{opacity:.9;font-size:.9rem;margin-top:4px;max-width:1000px;line-height:1.45}
+  nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--border);padding:0 32px;overflow-x:auto}
+  nav button{border:none;background:none;padding:13px 18px;font-size:.95rem;cursor:pointer;
+    border-bottom:3px solid transparent;color:var(--muted);white-space:nowrap}
+  nav button.active{border-color:var(--blue);color:var(--blue);font-weight:600}
+  section{display:none;padding:16px 32px 40px}
+  section.active{display:block}
+  .layout{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .panel{background:#fff;border:1px solid var(--border);border-radius:12px}
+  #diagram-wrap,#archi-wrap{flex:1 1 700px;min-width:320px;padding:10px}
+  #diagram-wrap svg,#archi-wrap svg{width:100%;height:auto;display:block}
+  #info-panel,#archi-info{flex:0 0 320px;min-width:260px;padding:18px;position:sticky;top:16px}
+  #info-panel h2,#archi-info h2{font-size:1.05rem;margin-bottom:8px}
+  #info-panel .layer,#archi-info .layer{display:inline-block;font-size:.75rem;padding:2px 10px;border-radius:999px;margin-bottom:10px;color:#fff}
+  #info-panel p,#archi-info p{font-size:.92rem;line-height:1.5;color:#374151}
+  #info-panel .tech,#archi-info .tech{margin-top:12px;font-size:.85rem;color:var(--muted)}
+  .node{cursor:pointer}
+  .node rect,.node ellipse,.node path{transition:.15s}
+  .node:hover rect,.node:hover ellipse,.node:hover path{filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+  .card{background:#fff;border:1px solid var(--border);border-left:5px solid var(--blue);border-radius:10px;padding:14px 16px}
+  .card h3{font-size:1rem;margin-bottom:6px}
+  .card p{font-size:.88rem;line-height:1.5;color:#374151}
+  .card .tag{display:inline-block;font-size:.72rem;color:var(--muted);margin-top:8px}
+  .flow{max-width:860px}
+  .flow li{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 18px;
+    margin-bottom:10px;list-style:none;display:flex;gap:14px;align-items:flex-start}
+  .flow .num{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:600}
+  .flow h3{font-size:.98rem;margin-bottom:4px}
+  .flow p{font-size:.9rem;color:#374151;line-height:1.5}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0 0;font-size:.82rem;color:#374151}
+  .lg{display:flex;align-items:center;gap:6px}
+  .sw{width:18px;height:12px;border-radius:3px;border:1px solid #94a3b8}
+  .note{margin-top:14px;padding:12px 14px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;font-size:.86rem;line-height:1.55;color:#475569}
+</style>
+</head>
+<body>
+<header>
+  <h1>Архитектура ИС «Расписание»</h1>
+  <p>Документ описывает фактическую архитектуру информационной системы формирования и публикации расписания учебного заведения (репозиторий <code>bagsu_scheduller</code>): веб-клиент на Next.js, сервер на Spring Boot и БД PostgreSQL. Схемы интерактивны — нажмите на блок для деталей.</p>
+</header>
+
+<nav>
+  <button class="active" data-tab="tab-arch">Архитектура</button>
+  <button data-tab="tab-comp">Компоненты</button>
+  <button data-tab="tab-flow">Ключевые сценарии</button>
+  <button data-tab="tab-archimate">ArchiMate</button>
+  <button data-tab="tab-archimate-viz">Визуализация ArchiMate</button>
+</nav>
+
+<section id="tab-arch" class="active">
+  <div class="layout">
+    <div class="panel" id="diagram-wrap">
+      <svg id="svg" viewBox="0 0 1040 700" role="img" aria-label="Схема архитектуры ИС Расписание"></svg>
+    </div>
+    <aside class="panel" id="info-panel">
+      <h2 id="info-title">Схема архитектуры</h2>
+      <span class="layer" id="info-layer" hidden></span>
+      <p id="info-text">Нажмите на любой блок схемы, чтобы увидеть его назначение и используемые технологии.</p>
+      <div class="tech" id="info-tech"></div>
+      <div class="note"><b>Границы системы.</b> Внешние пользователи работают через браузер. Внешняя интеграция — импорт/экспорт учебного плана в формате Excel (PLX/XLSX) и скачивание шаблона. Уведомления/обмен с 1С или СДО в текущей версии не реализованы.</div>
+    </aside>
+  </div>
+</section>
+
+<section id="tab-comp"><div class="cards" id="cards"></div></section>
+<section id="tab-flow"><div class="flow"><ol id="steps"></ol></div></section>
+
+<section id="tab-archimate">
+  <div class="layout">
+    <div class="panel" id="archi-wrap">
+      <svg id="archi-svg" viewBox="0 0 1180 760" role="img" aria-label="ArchiMate-представление архитектуры"></svg>
+      <div class="legend" style="padding:0 10px 10px 10px">
+        <span class="lg"><span class="sw" style="background:#fff7cc;border-color:#d6b656"></span>Business Layer</span>
+        <span class="lg"><span class="sw" style="background:#dae8fc;border-color:#6c8ebf"></span>Application Layer</span>
+        <span class="lg"><span class="sw" style="background:#d5e8d4;border-color:#82b366"></span>Technology Layer</span>
+        <span class="lg"><span class="sw" style="background:#f5f5f5;border-color:#999"></span>Data / Artifact</span>
+      </div>
+    </div>
+    <aside class="panel" id="archi-info">
+      <h2 id="archi-title">ArchiMate (Layered View)</h2>
+      <span class="layer" id="archi-layer" hidden></span>
+      <p id="archi-text">Нажмите на элемент, чтобы увидеть его роль в архитектуре. Диаграмма показывает связи бизнес-ролей, прикладных сервисов и технологической платформы ИС «Расписание».</p>
+      <div class="tech" id="archi-tech"></div>
+      <div class="note"><b>Нотация.</b> Использован упрощённый layered viewpoint ArchiMate: акторы/процессы (Business), компоненты/сервисы/объекты данных (Application), узлы/артефакты (Technology). Связи: serving/realization/assignment/access (показаны направленными линиями).</div>
+    </aside>
+  </div>
+</section>
+
+<section id="tab-archimate-viz">
+  <style>
+    #tab-archimate-viz .viz-wrap{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
+    #tab-archimate-viz .viz-stage{flex:1 1 760px;min-width:320px;background:#fff;border:none;border-radius:12px;overflow:hidden;position:relative;height:760px}
+    #tab-archimate-viz .viz-side{flex:0 0 320px;min-width:260px;background:#fff;border:none;border-radius:12px;padding:14px;overflow-y:auto;max-height:760px}
+    #tab-archimate-viz .viz-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px 0}
+    #tab-archimate-viz .viz-top h2{font-size:1.05rem;margin:0;color:#1f2937}
+    #tab-archimate-viz .chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+    #tab-archimate-viz .chip{border:1px solid #d6dbe6;background:#fff;padding:5px 11px;border-radius:999px;font-size:12.5px;cursor:pointer}
+    #tab-archimate-viz .chip.on{background:#1f2430;color:#fff;border-color:#1f2430}
+    #tab-archimate-viz svg{display:block;width:100%;height:100%;cursor:grab;background:#fff}
+    #tab-archimate-viz svg:active{cursor:grabbing}
+    #tab-archimate-viz .layer-label{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;fill:#6b7280}
+    #tab-archimate-viz .node{stroke-width:1.6;cursor:move;transition:filter .15s}
+    #tab-archimate-viz .node:hover{filter:brightness(1.03)}
+    #tab-archimate-viz .node-biz{fill:#dbe8ff;stroke:#1a73e8} #tab-archimate-viz .node-app{fill:#dcf2e1;stroke:#34a853} #tab-archimate-viz .node-tech{fill:#fff1cc;stroke:#f9ab00}
+    #tab-archimate-viz .edge{stroke:#9aa3b5;stroke-width:1.6;fill:none;opacity:.85;cursor:pointer}
+    #tab-archimate-viz .edge:hover{stroke:#1f2430;opacity:1}
+    #tab-archimate-viz .edge-hit{stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
+    #tab-archimate-viz .lbl{font-size:12px;fill:#000;font-weight:600;cursor:text}
+    #tab-archimate-viz .badge{font-size:10px;fill:#000;font-weight:600;cursor:text}
+    #tab-archimate-viz .viz-inline-input{position:absolute;z-index:30;padding:3px 6px;border:1px solid #1a73e8;border-radius:6px;font:600 12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#000;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    #tab-archimate-viz .card{border:1px solid #e5e9f2;border-radius:10px;padding:12px;margin-bottom:10px}
+    #tab-archimate-viz .card h3{font-size:13px;margin:0 0 6px}
+    #tab-archimate-viz .card p{font-size:12.5px;line-height:1.45;color:#6b7280;margin:0 0 8px}
+    #tab-archimate-viz .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;color:#fff;margin-left:6px}
+    #tab-archimate-viz .list{font-size:12px;color:#6b7280}
+    #tab-archimate-viz .list b{color:#1f2430}
+    #tab-archimate-viz .hint{font-size:12px;color:#6b7280;margin-top:14px;line-height:1.5}
+    #tab-archimate-viz .empty{color:#6b7280;font-size:13px;padding:22px 0}
+    #tab-archimate-viz .viz-actions{display:flex;gap:8px;flex-wrap:wrap}
+    #tab-archimate-viz .viz-actions button{border:1px solid #d6dbe6;background:#fff;padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer}
+    #tab-archimate-viz .viz-actions button:hover{background:#f3f5fa}
+    #tab-archimate-viz .viz-actions .danger{color:#b91c1c;border-color:#fca5a5}
+    #tab-archimate-viz .viz-edit label{display:block;font-size:12px;color:#374151;margin:0 0 10px}
+    #tab-archimate-viz .viz-edit input,#tab-archimate-viz .viz-edit textarea{width:100%;box-sizing:border-box;margin-top:4px;padding:6px 8px;border:1px solid #d6dbe6;border-radius:8px;font:inherit;font-size:12.5px;color:#1f2937;background:#fff}
+    #tab-archimate-viz .viz-edit textarea{min-height:54px;resize:vertical}
+    #tab-archimate-viz .viz-edit .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+    #tab-archimate-viz .viz-edit button{border:1px solid #d6dbe6;background:#fff;padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer}
+    #tab-archimate-viz .viz-edit button[type="submit"]{background:#1a73e8;color:#fff;border-color:#1a73e8}
+    #tab-archimate-viz .viz-edit button.danger{color:#b91c1c;border-color:#fca5a5}
+    #tab-archimate-viz .viz-class-layer{position:fixed;inset:0;z-index:1000;background:#fff;display:flex;flex-direction:column}
+    #tab-archimate-viz .viz-class-layer[hidden]{display:none}
+    #tab-archimate-viz .viz-class-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid #e5e9f2}
+    #tab-archimate-viz .viz-class-head h3{margin:0;font-size:1rem;color:#1f2937}
+    #tab-archimate-viz .viz-class-head .chips{margin-left:auto}
+    #tab-archimate-viz .viz-class-close{border:1px solid #d6dbe6;background:#fff;padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer}
+    #tab-archimate-viz .viz-class-close:hover{background:#f3f5fa}
+    #tab-archimate-viz .viz-class-body{flex:1;display:flex;min-height:0}
+    #tab-archimate-viz .viz-class-stage{flex:1;min-width:0;background:#fff;position:relative;overflow:hidden}
+    #tab-archimate-viz .viz-class-stage svg{width:100%;height:100%;display:block;cursor:grab;background:#fff}
+    #tab-archimate-viz .viz-class-stage svg:active{cursor:grabbing}
+    #tab-archimate-viz .viz-class-side{flex:0 0 340px;border-left:1px solid #e5e9f2;padding:14px;overflow-y:auto}
+    #tab-archimate-viz .viz-class-side h4{font-size:13px;margin:0 0 10px}
+    #tab-archimate-viz .cls-node{cursor:pointer}
+    #tab-archimate-viz .cls-node:hover{filter:brightness(1.04)}
+    #tab-archimate-viz .cls-edge{stroke:#94a3b8;stroke-width:1.1;fill:none;opacity:.33}
+    #tab-archimate-viz .cls-edge.hl{stroke:#1f2430;opacity:1;stroke-width:1.8}
+    #tab-archimate-viz .cls-lbl{font-size:10px;font-weight:600;fill:#0f172a;pointer-events:none}
+    #tab-archimate-viz .cls-count{font-size:9px;fill:#334155;pointer-events:none}
+    #tab-archimate-viz .cls-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#475569;margin-top:10px}
+  </style>
+  <div class="viz-top">
+    <h2>Визуализация архитектуры ИС «Расписание» (ArchiMate 3, редактируемая)</h2>
+    <div class="viz-actions">
+      <button type="button" id="viz-add">+ Добавить элемент</button>
+      <button type="button" id="viz-reset" class="danger">Сбросить</button>
+    </div>
+    <div class="chips" id="viz-chips"></div>
+  </div>
+  <div class="viz-wrap">
+    <div class="viz-stage"><svg id="viz-arch" viewBox="0 0 1180 760" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <aside class="viz-side">
+      <h2 style="font-size:14px;margin:0 0 10px">Элемент</h2>
+      <div id="viz-card"><div class="empty">Наведите курсор на элемент или кликните по связи — появится информация о входе и выходе.</div></div>
+      <div class="hint"><b>Как пользоваться:</b> элементы можно перетаскивать; двойной клик по тексту (подпись над фигурой или название) — редактировать его прямо на схеме; двойной клик по элементу <b>Backend (Spring Boot)</b> — открыть программный слой с классами; клик по связи — вход/выход; чипы сверху — скрыть слой; колесо — зум, перетаскивание фона — панорама.</div>
+    </aside>
+  </div>
+
+  <div id="viz-class-layer" class="viz-class-layer" hidden>
+    <div class="viz-class-head">
+      <h3>Программный слой ИС — классы Backend (Spring Boot)</h3>
+      <div class="chips" id="viz-class-chips"></div>
+      <button type="button" class="viz-class-close" id="viz-class-close">Закрыть ✕</button>
+    </div>
+    <div class="viz-class-body">
+      <div class="viz-class-stage"><svg id="viz-class-svg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <aside class="viz-class-side">
+        <h4>Класс</h4>
+        <div id="viz-class-card"><div class="empty">Кликните по классу — покажем количество вызовов и взаимосвязей.</div></div>
+        <div class="cls-legend" id="viz-class-legend"></div>
+        <div class="hint">Размер фигуры зависит от количества вызовов и взаимосвязей. Колесо — зум, перетаскивание фона — панорама. Клик по классу — детали в этом меню.</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+/* ---------- Слои архитектуры (логическая схема) ---------- */
+var LAYERS = [
+  { y: 16,  h: 132, fill: "#eff6ff", stroke: "#bfdbfe", text: "Уровень представления (клиент)", color: "#1d4ed8" },
+  { y: 168, h: 220, fill: "#ecfdf5", stroke: "#a7f3d0", text: "Уровень приложения (Spring Boot, бизнес-логика)", color: "#047857" },
+  { y: 408, h: 150, fill: "#fef9c3", stroke: "#fde68a", text: "Уровень данных (JPA / PostgreSQL)", color: "#a16207" },
+  { y: 578, h: 100, fill: "#f3e8ff", stroke: "#e9d5ff", text: "Внешние взаимодействия / инфраструктура", color: "#6d28d9" }
+];
+var LAYER_NAMES   = ["Уровень представления", "Уровень приложения", "Уровень данных", "Инфраструктура / внешние взаимодействия"];
+var LAYER_COLORS  = ["#1d4ed8", "#047857", "#a16207", "#6d28d9"];
+var CHIP_COLORS   = ["#dbeafe", "#d1fae5", "#fef3c7", "#ede9fe"];
+var STROKE_COLORS = ["#3b82f6", "#10b981", "#d97706", "#8b5cf6"];
+
+var NODES = [
+  { id:"public", layer:0, x:40,  y:58, w:210, h:66, label:["Гость / студент","(публичное расписание)"],
+    desc:"Просматривает опубликованное расписание по группе/потоку/факультету с фильтрами уровня образования, формы обучения, факультета. Переход с главной страницы по преднастроенным кнопкам.",
+    tech:"Next.js App Router, /schedule и /public/schedule, React Query, URL-параметры" },
+  { id:"admin", layer:0, x:300, y:58, w:210, h:66, label:["Администратор / диспетчер","(админ-панель)"],
+    desc:"Управляет справочниками (группы, преподаватели, предметы, аудитории, слоты), учебными планами, конструктором расписания, генератором, пользователями/ролями и настройками.",
+    tech:"Next.js, /admin/*, RoleGuard, sidebar по правам доступа" },
+  { id:"teacher", layer:0, x:560, y:58, w:210, h:66, label:["Преподаватель / декан","(личный кабинет)"],
+    desc:"Преподаватель видит своё расписание и отмечает проведённые занятия. Декан/администратор контролируют проведение занятий и нагрузку.",
+    tech:"Next.js, /teacher/dashboard, /admin/conducted-control, /admin/workload" },
+  { id:"settings", layer:0, x:820, y:58, w:180, h:66, label:["Настройки системы"],
+    desc:"Администратор задаёт права ролей, параметры импорта УП, настройки публичного расписания и фильтры кнопок главной страницы.",
+    tech:"Next.js, /admin/settings, PublicScheduleSettings, CurriculumImportSettings" },
+
+  { id:"api", layer:1, x:40, y:210, w:210, h:72, label:["REST API","(контроллеры)"],
+    desc:"Принимает HTTP-запросы, проверяет JWT и роль/права, валидирует входные данные и делегирует выполнение сервисам. Раздаёт публичные GET-эндпоинты расписания/справочников.",
+    tech:"Spring Boot 4, Spring WebMVC, @RestController, Bean Validation" },
+  { id:"security", layer:1, x:290, y:210, w:210, h:72, label:["Безопасность и RBAC"],
+    desc:"Аутентификация по JWT, роли ADMIN/DEAN/SCHEDULER/TEACHER, матрица прав доступа к разделам. Ограничение привилегированной регистрации.",
+    tech:"Spring Security, JwtAuthFilter, BCrypt, Role/Permission" },
+  { id:"schedule", layer:1, x:540, y:210, w:220, h:72, label:["Сервис расписания","и конструктора"],
+    desc:"CRUD занятий, проверка конфликтов преподавателя/аудитории/группы, публикация недели, просмотр недели и master-view (факультет/поток), очистка диапазона.",
+    tech:"ScheduleService/Controller, ScheduleEntry, Conflict check, publish" },
+  { id:"curriculum", layer:1, x:800, y:210, w:200, h:72, label:["Учебные планы","и импорт Excel"],
+    desc:"Хранение планов и дисциплин, импорт PLX/XLSX (листы Титул/План), настройки импорта, скачивание шаблона, привязка плана к группе и расчёт прогресса.",
+    tech:"CurriculumPlanService, Apache POI, CurriculumImportController" },
+
+  { id:"dirs", layer:1, x:120, y:300, w:190, h:62, label:["Справочники"],
+    desc:"CRUD групп, преподавателей, предметов, аудиторий, временных слотов. Группы содержат факультет, курс, форму, уровень образования и привязку к УП.",
+    tech:"Group/Teacher/Subject/Room/TimeSlot controllers & repos" },
+  { id:"generator", layer:1, x:360, y:300, w:190, h:62, label:["Генератор / эталон"],
+    desc:"Генерация/импорт эталонного расписания и тестовых данных, создание записей расписания по правилам.",
+    tech:"GeneratorController, ReferenceScheduleImporter, DataSeeder" },
+  { id:"conducted", layer:1, x:600, y:300, w:190, h:62, label:["Проведение и нагрузка"],
+    desc:"Учёт проведённых занятий, контроль выполнения, отчёты преподавателя, расчёт нагрузки и прогресса группы по плану.",
+    tech:"TeacherScheduleController, ConductedScheduleService, GroupProgressService" },
+  { id:"ai", layer:1, x:840, y:300, w:160, h:62, label:["AI-ассистент"],
+    desc:"Сервис вспомогательных действий/подсказок для администратора (контур AI-ассистента).",
+    tech:"AiAssistantController, AiActionService, ContextBuilderService" },
+
+  { id:"db", layer:2, x:130, y:448, w:780, h:92, label:["PostgreSQL: основная БД ИС «Расписание»"],
+    desc:"Хранит пользователей и роли, справочники, слоты, записи расписания, учебные планы/дисциплины, настройки импорта и публичного расписания, данные проведения занятий.",
+    tech:"PostgreSQL (prod), H2 (tests), Spring Data JPA, Hibernate ddl-auto=update" },
+  { id:"e-users", layer:2, x:160, y:500, w:95, h:26, small:true, label:["Users/Roles"],
+    desc:"Пользователи, роли, матрица прав, привязка к преподавателю.", tech:"users, roles, permissions" },
+  { id:"e-groups", layer:2, x:265, y:500, w:85, h:26, small:true, label:["Groups"],
+    desc:"Группы: факультет, курс, форма, уровень образования, план.", tech:"student_groups" },
+  { id:"e-dirs", layer:2, x:360, y:500, w:120, h:26, small:true, label:["Teachers/Rooms/Subjects"],
+    desc:"Преподаватели, аудитории, дисциплины, временные слоты.", tech:"teachers, rooms, subjects, time_slots" },
+  { id:"e-sched", layer:2, x:492, y:500, w:110, h:26, small:true, label:["ScheduleEntry"],
+    desc:"Занятие: дата, слот, группа, предмет, преподаватель, аудитория, тип, статус DRAFT/PUBLISHED.", tech:"schedule_entries" },
+  { id:"e-plan", layer:2, x:614, y:500, w:120, h:26, small:true, label:["CurriculumPlan"],
+    desc:"Учебный план и позиции плана (семестр, часы, контроль, модуль).", tech:"curriculum_plans/items" },
+  { id:"e-settings", layer:2, x:746, y:500, w:125, h:26, small:true, label:["Settings/Reports"],
+    desc:"Настройки импорта/публичного расписания, отчёты о проведении.", tech:"settings, teacher_reports" },
+
+  { id:"browser", layer:3, x:70,  y:614, w:200, h:48, label:["Браузер пользователя"],
+    desc:"Точка входа для всех ролей. Отображает публичные страницы и защищённые кабинеты.", tech:"HTML/CSS/JS, responsive UI" },
+  { id:"excel", layer:3, x:330, y:614, w:210, h:48, label:["Excel PLX/XLSX"],
+    desc:"Импорт учебного плана из файла и скачивание шаблона. Парсинг листов «Титул» и «План».", tech:"Apache POI, multipart upload / file download" },
+  { id:"docker", layer:3, x:600, y:614, w:180, h:48, label:["Docker / среда запуска"],
+    desc:"Контейнеризация и запуск сервисов приложения (локальная/серверная среда).", tech:"Dockerfile, docker-compose" },
+  { id:"dbms", layer:3, x:840, y:614, w:150, h:48, label:["СУБД PostgreSQL"],
+    desc:"Сервер базы данных, принимающий подключения Spring Data JPA.", tech:"PostgreSQL, JDBC" }
+];
+
+var ARROWS = [
+  { pts:[[145,124],[145,210]] },
+  { pts:[[405,124],[395,210]] },
+  { pts:[[665,124],[650,210]] },
+  { pts:[[910,124],[900,210]] },
+  { pts:[[250,246],[290,246]] },
+  { pts:[[500,246],[540,246]] },
+  { pts:[[760,246],[800,246]] },
+  { pts:[[145,282],[215,300]] },
+  { pts:[[395,282],[455,300]] },
+  { pts:[[650,282],[695,300]] },
+  { pts:[[900,282],[920,300]] },
+  { pts:[[215,362],[320,448]] },
+  { pts:[[455,362],[470,448]] },
+  { pts:[[695,362],[660,448]] },
+  { pts:[[920,362],[820,448]] },
+  { pts:[[650,282],[650,448]] },
+  { pts:[[170,662],[145,282]], dashed:true },
+  { pts:[[435,614],[860,282]], dashed:true },
+  { pts:[[690,614],[760,540]], dashed:true },
+  { pts:[[915,614],[915,540]] }
+];
+
+/* ---------- ArchiMate data ---------- */
+var A_LAYERS = [
+  { y:20,  h:170, fill:"#fff7cc", stroke:"#d6b656", text:"Business Layer", color:"#8a6d00" },
+  { y:210, h:260, fill:"#dae8fc", stroke:"#6c8ebf", text:"Application Layer", color:"#2b5d8a" },
+  { y:490, h:240, fill:"#d5e8d4", stroke:"#82b366", text:"Technology Layer", color:"#3f7a2a" }
+];
+var A = [
+  // Business
+  { id:"b-admin", type:"actor", layer:0, x:60, y:72, w:150, h:56, label:["Администратор /","диспетчер"],
+    desc:"Отвечает за формирование расписания, ведение справочников и учебных планов, публикацию и настройки.", tech:"Бизнес-роль" },
+  { id:"b-teacher", type:"actor", layer:0, x:250, y:72, w:140, h:56, label:["Преподаватель"],
+    desc:"Просматривает личное расписание и отмечает факт проведения занятий.", tech:"Бизнес-роль" },
+  { id:"b-dean", type:"actor", layer:0, x:430, y:72, w:140, h:56, label:["Декан / контроль"],
+    desc:"Контролирует проведение занятий и нагрузку подразделений.", tech:"Бизнес-роль" },
+  { id:"b-student", type:"actor", layer:0, x:610, y:72, w:150, h:56, label:["Студент / гость"],
+    desc:"Потребляет опубликованное расписание без аутентификации (публичный доступ).", tech:"Бизнес-роль / внешний актор" },
+
+  { id:"p-plan", type:"process", layer:0, x:820, y:52, w:150, h:46, label:["Ведение УП и","справочников"],
+    desc:"Бизнес-процесс наполнения нормативно-справочной информации.", tech:"Business Process" },
+  { id:"p-build", type:"process", layer:0, x:990, y:52, w:150, h:46, label:["Составление","расписания"],
+    desc:"Создание/перенос занятий, проверка конфликтов, публикация недели.", tech:"Business Process" },
+  { id:"p-view", type:"process", layer:0, x:820, y:118, w:150, h:46, label:["Просмотр","расписания"],
+    desc:"Получение актуального расписания по группе/преподавателю/факультету/потоку.", tech:"Business Process" },
+  { id:"p-conduct", type:"process", layer:0, x:990, y:118, w:150, h:46, label:["Учёт проведения","занятий"],
+    desc:"Отметка и контроль фактически проведённых занятий.", tech:"Business Process" },
+
+  // Application
+  { id:"a-web", type:"app", layer:1, x:60, y:270, w:190, h:70, label:["Web UI","(Next.js SPA/SSR)"],
+    desc:"Интерфейс пользователя: публичные страницы, админ-панель, кабинет преподавателя, настройки.", tech:"Application Component: Next.js 16, React, TanStack Query" },
+  { id:"a-api", type:"app", layer:1, x:310, y:270, w:190, h:70, label:["REST API","(Spring Boot)"],
+    desc:"Единая точка прикладных сервисов: контроллеры расписания, справочников, УП, пользователей, настроек.", tech:"Application Component: Spring WebMVC Controllers" },
+  { id:"a-auth", type:"app", layer:1, x:560, y:270, w:170, h:70, label:["Auth / RBAC","Service"],
+    desc:"Аутентификация, выдача JWT, проверка ролей и прав доступа.", tech:"Application Component: Spring Security + JWT" },
+  { id:"a-sched", type:"app", layer:1, x:780, y:270, w:170, h:70, label:["Schedule Service"],
+    desc:"Создание/изменение занятий, проверка конфликтов, публикация, выборки week/master.", tech:"Application Service" },
+  { id:"a-plan", type:"app", layer:1, x:990, y:270, w:150, h:70, label:["Curriculum Service"],
+    desc:"Импорт Excel, хранение планов/позиций, расчёт прогресса группы.", tech:"Application Service" },
+
+  { id:"a-dir", type:"app", layer:1, x:310, y:380, w:160, h:58, label:["Directory Service"],
+    desc:"Управление группами, преподавателями, предметами, аудиториями, слотами.", tech:"Application Service" },
+  { id:"a-cond", type:"app", layer:1, x:510, y:380, w:170, h:58, label:["Conducted/LMS Service"],
+    desc:"Учёт проведённых занятий и контроль выполнения.", tech:"Application Service" },
+  { id:"a-report", type:"app", layer:1, x:720, y:380, w:160, h:58, label:["Reporting / Workload"],
+    desc:"Нагрузка преподавателей, прогресс группы, статистика для админ-панели.", tech:"Application Service" },
+  { id:"a-settings", type:"app", layer:1, x:920, y:380, w:160, h:58, label:["Settings Service"],
+    desc:"Настройки импорта и публичного расписания (включая фильтры кнопок главной).", tech:"Application Service" },
+
+  { id:"d-sched", type:"data", layer:1, x:790, y:228, w:120, h:34, label:["ScheduleEntry"],
+    desc:"Объект данных: занятие (дата, слот, группа, предмет, преподаватель, аудитория, статус).", tech:"Data Object" },
+  { id:"d-plan", type:"data", layer:1, x:1005, y:228, w:120, h:34, label:["CurriculumPlan"],
+    desc:"Объект данных: учебный план и позиции дисциплин.", tech:"Data Object" },
+  { id:"d-dir", type:"data", layer:1, x:330, y:228, w:120, h:34, label:["Directories"],
+    desc:"Объекты данных справочников: группа, преподаватель, предмет, аудитория, слот.", tech:"Data Object" },
+
+  // Technology
+  { id:"t-browser", type:"tech", layer:2, x:60, y:560, w:180, h:70, label:["Клиентский браузер"],
+    desc:"Устройство пользователя, где выполняется web-интерфейс.", tech:"Node: Browser / Desktop / Mobile" },
+  { id:"t-front", type:"tech", layer:2, x:280, y:560, w:180, h:70, label:["Frontend runtime","(Next.js)"],
+    desc:"Сервер/рантайм Next.js, отдающий UI и выполняющий frontend-логику.", tech:"Node: Next.js 16 / Node.js" },
+  { id:"t-back", type:"tech", layer:2, x:500, y:560, w:200, h:70, label:["Backend runtime","(Spring Boot JVM)"],
+    desc:"Исполняет REST API и бизнес-сервисы.", tech:"Node: Java 21, Spring Boot 4" },
+  { id:"t-db", type:"tech", layer:2, x:760, y:560, w:170, h:70, label:["PostgreSQL DBMS"],
+    desc:"СУБД для постоянного хранения данных системы.", tech:"System Software: PostgreSQL" },
+  { id:"t-docker", type:"tech", layer:2, x:970, y:560, w:150, h:70, label:["Docker host"],
+    desc:"Среда контейнерного развёртывания приложения.", tech:"Node: Docker / docker-compose" },
+
+  { id:"art-front", type:"artifact", layer:2, x:300, y:670, w:140, h:42, label:["frontend build"],
+    desc:"Артефакт развертывания клиентского приложения.", tech:"Artifact" },
+  { id:"art-back", type:"artifact", layer:2, x:530, y:670, w:140, h:42, label:["backend jar"],
+    desc:"Артефакт развертывания серверного приложения.", tech:"Artifact: Spring Boot JAR" },
+  { id:"art-db", type:"artifact", layer:2, x:775, y:670, w:140, h:42, label:["DB schema/data"],
+    desc:"Схема и данные БД (таблицы справочников, расписания, планов, настроек).", tech:"Artifact: relational schema" }
+];
+
+var A_ARROWS = [
+  { from:"b-admin", to:"a-web", label:"использует" },
+  { from:"b-teacher", to:"a-web", label:"использует" },
+  { from:"b-dean", to:"a-web", label:"использует" },
+  { from:"b-student", to:"a-web", label:"использует" },
+  { from:"a-web", to:"a-api", label:"REST/JSON" },
+  { from:"a-api", to:"a-auth", label:"проверка доступа" },
+  { from:"a-api", to:"a-sched", label:"вызов" },
+  { from:"a-api", to:"a-plan", label:"вызов" },
+  { from:"a-api", to:"a-dir", label:"вызов" },
+  { from:"a-api", to:"a-cond", label:"вызов" },
+  { from:"a-api", to:"a-report", label:"вызов" },
+  { from:"a-api", to:"a-settings", label:"вызов" },
+  { from:"a-sched", to:"d-sched", label:"читает/пишет" },
+  { from:"a-plan", to:"d-plan", label:"читает/пишет" },
+  { from:"a-dir", to:"d-dir", label:"читает/пишет" },
+  { from:"a-web", to:"p-view", label:"поддерживает" },
+  { from:"a-web", to:"p-build", label:"поддерживает" },
+  { from:"a-web", to:"p-plan", label:"поддерживает" },
+  { from:"a-web", to:"p-conduct", label:"поддерживает" },
+  { from:"t-browser", to:"t-front", label:"HTTP(S)" },
+  { from:"t-front", to:"t-back", label:"HTTP(S) API" },
+  { from:"t-back", to:"t-db", label:"JDBC/JPA" },
+  { from:"t-docker", to:"t-front", label:"хостит" },
+  { from:"t-docker", to:"t-back", label:"хостит" },
+  { from:"t-docker", to:"t-db", label:"хостит" },
+  { from:"art-front", to:"t-front", label:"развёрнут на" },
+  { from:"art-back", to:"t-back", label:"развёрнут на" },
+  { from:"art-db", to:"t-db", label:"реализует" }
+];
+
+function byId(list, id){ return list.find(function(x){ return x.id===id; }); }
+
+/* ---------- SVG helpers ---------- */
+var NS = "http://www.w3.org/2000/svg";
+function make(tag, attrs, text) {
+  var el = document.createElementNS(NS, tag);
+  for (var k in attrs) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function lines(arr) { return arr.join(" "); }
+
+function showInfo(n) {
+  document.getElementById("info-title").textContent = lines(n.label);
+  var chip = document.getElementById("info-layer");
+  chip.hidden = false;
+  chip.textContent = LAYER_NAMES[n.layer];
+  chip.style.background = CHIP_COLORS[n.layer];
+  chip.style.color = LAYER_COLORS[n.layer];
+  document.getElementById("info-text").textContent = n.desc;
+  document.getElementById("info-tech").textContent = "Технологии: " + n.tech;
+}
+
+function drawDiagram() {
+  var svg = document.getElementById("svg");
+  svg.innerHTML = "";
+
+  var defs = make("defs");
+  var marker = make("marker", { id:"arr", viewBox:"0 0 10 10", refX:"9", refY:"5",
+                                markerWidth:"7", markerHeight:"7", orient:"auto-start-reverse" });
+  marker.appendChild(make("path", { d:"M0,0 L10,5 L0,10 z", fill:"#64748b" }));
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  LAYERS.forEach(function (l) {
+    svg.appendChild(make("rect", { x:16, y:l.y, width:1008, height:l.h,
+                                   fill:l.fill, stroke:l.stroke, rx:10 }));
+    svg.appendChild(make("text", { x:30, y:l.y + 20, fill:l.color,
+                                   "font-size":13, "font-weight":600 }, l.text));
+  });
+
+  ARROWS.forEach(function (a) {
+    var p = make("polyline", {
+      points: a.pts.map(function (pt) { return pt.join(","); }).join(" "),
+      fill:"none", stroke:"#64748b", "stroke-width":"1.6",
+      "stroke-dasharray": a.dashed ? "6 4" : "none",
+      "marker-end":"url(#arr)", opacity:"0.85"
+    });
+    svg.appendChild(p);
+  });
+
+  NODES.forEach(function (n) {
+    var g = make("g", { "class":"node", role:"button", tabindex:"0" });
+    g.appendChild(make("rect", {
+      x:n.x, y:n.y, width:n.w, height:n.h, rx:n.small ? 6 : 8,
+      fill:"#fff", stroke:STROKE_COLORS[n.layer], "stroke-width":1.5
+    }));
+    var cy = n.y + n.h / 2;
+    n.label.forEach(function (line, i) {
+      var dy = n.small ? 4 : (n.label.length === 1 ? 5 : (i === 0 ? -5 : 13));
+      g.appendChild(make("text", {
+        x:n.x + n.w / 2, y:cy + dy, "text-anchor":"middle",
+        "font-size":n.small ? 11 : 13, fill:"#1f2937",
+        "font-weight":n.small ? 400 : 600
+      }, line));
+    });
+    function show() { showInfo(n); }
+    g.addEventListener("click", show);
+    g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") show(); });
+    svg.appendChild(g);
+  });
+}
+
+function showArchiInfo(n) {
+  document.getElementById("archi-title").textContent = lines(n.label);
+  var chip = document.getElementById("archi-layer");
+  chip.hidden = false;
+  var names = ["Business Layer", "Application Layer", "Technology Layer"];
+  var colors = ["#8a6d00", "#2b5d8a", "#3f7a2a"];
+  var bg = ["#fef3c7", "#dbeafe", "#dcfce7"];
+  chip.textContent = names[n.layer];
+  chip.style.background = bg[n.layer];
+  chip.style.color = colors[n.layer];
+  document.getElementById("archi-text").textContent = n.desc;
+  document.getElementById("archi-tech").textContent = "Тип/технология: " + n.tech;
+}
+
+function drawArchi() {
+  var svg = document.getElementById("archi-svg");
+  svg.innerHTML = "";
+  var defs = make("defs");
+  var marker = make("marker", { id:"arr2", viewBox:"0 0 10 10", refX:"9", refY:"5",
+                                markerWidth:"7", markerHeight:"7", orient:"auto-start-reverse" });
+  marker.appendChild(make("path", { d:"M0,0 L10,5 L0,10 z", fill:"#64748b" }));
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  A_LAYERS.forEach(function (l) {
+    svg.appendChild(make("rect", { x:16, y:l.y, width:1148, height:l.h, fill:l.fill, stroke:l.stroke, rx:10 }));
+    svg.appendChild(make("text", { x:30, y:l.y + 22, fill:l.color, "font-size":14, "font-weight":700 }, l.text));
+  });
+
+  function center(n){ return { x:n.x + n.w/2, y:n.y + n.h/2 }; }
+  function edgePoint(n, tx, ty){
+    var cx=n.x+n.w/2, cy=n.y+n.h/2, dx=tx-cx, dy=ty-cy;
+    if (dx===0 && dy===0) return {x:cx,y:cy};
+    var px = Math.abs(dx) / (n.w/2), py = Math.abs(dy) / (n.h/2);
+    var p = Math.max(px, py, 0.001);
+    return {x:cx + dx/p, y:cy + dy/p};
+  }
+  A_ARROWS.forEach(function (a) {
+    var from = byId(A, a.from), to = byId(A, a.to);
+    if (!from || !to) return;
+    var c1 = center(from), c2 = center(to);
+    var s = edgePoint(from, c2.x, c2.y), e = edgePoint(to, c1.x, c1.y);
+    svg.appendChild(make("line", { x1:s.x, y1:s.y, x2:e.x, y2:e.y, stroke:"#64748b", "stroke-width":"1.2", "marker-end":"url(#arr2)", opacity:"0.75" }));
+    var mx=(s.x+e.x)/2, my=(s.y+e.y)/2;
+    svg.appendChild(make("text", { x:mx+4, y:my-4, "font-size":"9", fill:"#64748b" }, a.label));
+  });
+
+  A.forEach(function (n) {
+    var g = make("g", { "class":"node", role:"button", tabindex:"0" });
+    var stroke = n.layer===0 ? "#d6b656" : (n.layer===1 ? "#6c8ebf" : "#82b366");
+    var fill = n.type==="data" ? "#f8fafc" : (n.type==="artifact" ? "#f5f5f5" : "#fff");
+    if (n.type === "actor") {
+      // actor: small stick head + rect
+      g.appendChild(make("circle", { cx:n.x+18, cy:n.y+14, r:7, fill:"#fff", stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("line", { x1:n.x+18, y1:n.y+21, x2:n.x+18, y2:n.y+38, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("line", { x1:n.x+9, y1:n.y+28, x2:n.x+27, y2:n.y+28, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("line", { x1:n.x+18, y1:n.y+38, x2:n.x+11, y2:n.y+50, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("line", { x1:n.x+18, y1:n.y+38, x2:n.x+25, y2:n.y+50, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("rect", { x:n.x+34, y:n.y, width:n.w-34, height:n.h, rx:8, fill:fill, stroke:stroke, "stroke-width":"1.4" }));
+      var cx = n.x+34 + (n.w-34)/2, cy = n.y + n.h/2;
+      n.label.forEach(function(line,i){ var dy = n.label.length===1?5:(i===0?-4:14); g.appendChild(make("text",{x:cx,y:cy+dy,"text-anchor":"middle","font-size":"12",fill:"#1f2937","font-weight":"600"}, line)); });
+    } else if (n.type === "process") {
+      g.appendChild(make("rect", { x:n.x, y:n.y, width:n.w, height:n.h, rx:14, fill:"#fffdf0", stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("polygon", { points:(n.x+n.w-18)+","+(n.y+n.h/2-6)+" "+(n.x+n.w-8)+","+(n.y+n.h/2)+" "+(n.x+n.w-18)+","+(n.y+n.h/2+6), fill:stroke, opacity:"0.7" }));
+      var cx2=n.x+n.w/2-6, cy2=n.y+n.h/2;
+      n.label.forEach(function(line,i){ var dy = n.label.length===1?5:(i===0?-4:13); g.appendChild(make("text",{x:cx2,y:cy2+dy,"text-anchor":"middle","font-size":"11",fill:"#1f2937","font-weight":"600"}, line)); });
+    } else if (n.type === "data") {
+      g.appendChild(make("rect", { x:n.x, y:n.y, width:n.w, height:n.h, rx:2, fill:fill, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("line", { x1:n.x, y1:n.y+10, x2:n.x+n.w, y2:n.y+10, stroke:stroke, "stroke-width":"1" }));
+      g.appendChild(make("text", { x:n.x+n.w/2, y:n.y+n.h/2+8, "text-anchor":"middle", "font-size":"11", fill:"#1f2937" }, lines(n.label)));
+    } else if (n.type === "artifact") {
+      g.appendChild(make("path", { d:`M${n.x} ${n.y} h${n.w-14} l14 14 v${n.h-14} h-${n.w} z`, fill:fill, stroke:"#666", "stroke-width":"1.2" }));
+      g.appendChild(make("text", { x:n.x+n.w/2-4, y:n.y+n.h/2+5, "text-anchor":"middle", "font-size":"11", fill:"#374151" }, lines(n.label)));
+    } else {
+      // app/tech component rectangle with tabs
+      g.appendChild(make("rect", { x:n.x, y:n.y, width:n.w, height:n.h, rx:6, fill:fill, stroke:stroke, "stroke-width":"1.4" }));
+      g.appendChild(make("rect", { x:n.x+8, y:n.y-5, width:18, height:10, rx:2, fill:fill, stroke:stroke, "stroke-width":"1" }));
+      g.appendChild(make("rect", { x:n.x+30, y:n.y-5, width:18, height:10, rx:2, fill:fill, stroke:stroke, "stroke-width":"1" }));
+      var cx3=n.x+n.w/2, cy3=n.y+n.h/2+2;
+      n.label.forEach(function(line,i){ var dy = n.label.length===1?5:(i===0?-5:13); g.appendChild(make("text",{x:cx3,y:cy3+dy,"text-anchor":"middle","font-size":"12",fill:"#1f2937","font-weight":"600"}, line)); });
+    }
+    function show() { showArchiInfo(n); }
+    g.addEventListener("click", show);
+    g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") show(); });
+    svg.appendChild(g);
+  });
+}
+
+/* ---------- Cards ---------- */
+function drawCards() {
+  var wrap = document.getElementById("cards");
+  wrap.innerHTML = "";
+  NODES.filter(function (n) { return !n.small; }).forEach(function (n) {
+    var card = document.createElement("div");
+    card.className = "card";
+    card.style.borderLeftColor = STROKE_COLORS[n.layer];
+    card.style.cursor = "pointer";
+    card.addEventListener("click", function () {
+      document.querySelector('[data-tab="tab-arch"]').click();
+      showInfo(n);
+    });
+    var h = document.createElement("h3");
+    h.textContent = lines(n.label);
+    var p = document.createElement("p");
+    p.textContent = n.desc;
+    var tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = LAYER_NAMES[n.layer] + " · " + n.tech;
+    card.appendChild(h); card.appendChild(p); card.appendChild(tag);
+    wrap.appendChild(card);
+  });
+}
+
+/* ---------- Scenarios ---------- */
+var STEPS = [
+  { t:"Публичный просмотр расписания", d:"Пользователь открывает главную страницу и выбирает кнопку формы обучения/факультета, либо открывает /public/schedule. Frontend читает URL/настройки по умолчанию, запрашивает группы и опубликованные записи через REST API и отображает таблицу по группе, потоку или факультету." },
+  { t:"Администрирование справочников и УП", d:"Администратор/диспетчер авторизуется по JWT, управляет группами, преподавателями, предметами, аудиториями и слотами. Учебный план импортируется из Excel (PLX/XLSX), валидируется и сохраняется в БД; группе назначается план для расчёта прогресса." },
+  { t:"Формирование расписания", d:"В конструкторе выбирается уровень/форма/факультет/группа, неделя и фильтры. Оператор создаёт или переносит занятие; backend проверяет конфликты преподавателя/аудитории/группы и сохраняет запись со статусом DRAFT/PUBLISHED." },
+  { t:"Публикация и контроль проведения", d:"Неделя публикуется для публичного просмотра. Преподаватель отмечает проведённые занятия, декан/администратор контролирует выполнение и нагрузку; данные используются в отчётах и прогрессе группы." },
+  { t:"Настройка поведения системы", d:"Администратор в разделе настроек задаёт RBAC-права ролей, параметры импорта УП и настройки публичного расписания (вид/фильтры по умолчанию и фильтры для каждой кнопки главной страницы)." }
+];
+
+function drawSteps() {
+  var ol = document.getElementById("steps");
+  ol.innerHTML = "";
+  STEPS.forEach(function (s, i) {
+    var li = document.createElement("li");
+    var num = document.createElement("div");
+    num.className = "num";
+    num.textContent = i + 1;
+    var box = document.createElement("div");
+    var h = document.createElement("h3");
+    h.textContent = s.t;
+    var p = document.createElement("p");
+    p.textContent = s.d;
+    box.appendChild(h); box.appendChild(p);
+    li.appendChild(num); li.appendChild(box);
+    ol.appendChild(li);
+  });
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll("nav button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    document.querySelectorAll("nav button").forEach(function (x) { x.classList.remove("active"); });
+    document.querySelectorAll("section").forEach(function (x) { x.classList.remove("active"); });
+    b.classList.add("active");
+    document.getElementById(b.dataset.tab).classList.add("active");
+  });
+});
+
+drawDiagram();
+drawCards();
+drawSteps();
+
+/* ---------- Additional ArchiMate visualization (example-style) ---------- */
+/* ---------- Additional ArchiMate visualization (editable, movable, linkable) ---------- */
+var VIZ_STORAGE_KEY = "archVizNodes_v1";
+var VIZ_EDGES_KEY = "archVizEdges_v1";
+var VIZ_MEM = null;
+var VIZ_EDGES_MEM = null;
+var VIZ_OPEN_EDIT = null;
+var VIZ_AFTER = null;
+var VIZ_VIEW = {x:0, y:0, z:1};
+var VIZ_CLEANUP = null;
+var VIZ_DEFAULT_NODES = [
+  {id:"vb1", layer:"biz", x:140, y:90,  type:"Роль", label:"Студент / гость",
+    input:"URL/фильтры (группа, поток, факультет), опубликованное расписание",
+    output:"запрос на просмотр, выбранные фильтры"},
+  {id:"vb2", layer:"biz", x:140, y:190, type:"Роль", label:"Преподаватель",
+    input:"личное расписание, уведомления об изменениях",
+    output:"отметка о проведении занятия, заявка на изменение"},
+  {id:"vb3", layer:"biz", x:140, y:290, type:"Роль", label:"Администратор / декан",
+    input:"справочники, учебные планы, данные о нагрузке",
+    output:"задания на составление расписания, решения, отчёты"},
+  {id:"vb4", layer:"biz", x:430, y:90,  type:"Процесс", label:"Просмотр расписания",
+    input:"фильтры пользователя (группа/поток/факультет, неделя)",
+    output:"опубликованное расписание для отображения"},
+  {id:"vb5", layer:"biz", x:430, y:190, type:"Процесс", label:"Составление расписания",
+    input:"учебные планы, справочники, ограничения (аудитории, преподаватели)",
+    output:"черновик/утверждённое расписание"},
+  {id:"vb6", layer:"biz", x:430, y:290, type:"Процесс", label:"Учёт проведения",
+    input:"данные о фактически проведённых занятиях",
+    output:"отметки проведения, отчёты контроля"},
+  {id:"vb7", layer:"biz", x:720, y:140, type:"Сервис", label:"Сервис расписания",
+    input:"запросы на чтение/изменение расписания",
+    output:"актуальное расписание и связанные данные"},
+  {id:"vb8", layer:"biz", x:720, y:250, type:"Интерфейс", label:"Web-портал ИС",
+    input:"действия пользователя, авторизация",
+    output:"страницы и интерфейсы, отображение данных"},
+  {id:"vb9", layer:"biz", x:980, y:140, type:"Объект", label:"Расписание (публикация)",
+    input:"утверждённое расписание, статус публикации",
+    output:"опубликованное расписание для пользователей"},
+  {id:"vb10",layer:"biz", x:980, y:260, type:"Объект", label:"Учебный план / отчёт",
+    input:"позиции дисциплин, нагрузка, прогресс",
+    output:"данные для составления расписания и отчётности"},
+
+  {id:"va1", layer:"app", x:140, y:470, type:"Приложение", label:"Frontend (Next.js)",
+    input:"HTTP(S)-запросы пользователя, JSON от API",
+    output:"отрендеренные страницы, вызовы REST API"},
+  {id:"va2", layer:"app", x:140, y:580, type:"Приложение", label:"Backend (Spring Boot)",
+    input:"REST-запросы, JWT, параметры фильтров",
+    output:"JSON-ответы, результаты бизнес-логики"},
+  {id:"va3", layer:"app", x:430, y:470, type:"Компонент", label:"Конструктор расписания",
+    input:"группы, преподаватели, аудитории, предметы, слоты, ограничения",
+    output:"занятия расписания, проверка конфликтов"},
+  {id:"va4", layer:"app", x:430, y:580, type:"Компонент", label:"Импорт УП / настройки",
+    input:"файлы Excel (PLX/XLSX), настройки импорта/публикации",
+    output:"учебные планы, позиции дисциплин, настройки"},
+  {id:"va5", layer:"app", x:720, y:470, type:"Сервис", label:"REST API / RBAC",
+    input:"HTTP-запросы, токены, роли пользователей",
+    output:"JSON-ответы, проверка прав, коды статусов"},
+  {id:"va6", layer:"app", x:720, y:580, type:"Интерфейс", label:"Публичный/админ UI",
+    input:"данные из API, состояние фильтров",
+    output:"экраны, формы, таблицы"},
+  {id:"va7", layer:"app", x:980, y:470, type:"Объект данных", label:"schedule_entries",
+    input:"записи о занятиях (дата, слот, группа, предмет, преподаватель, аудитория)",
+    output:"сохранённые/прочитанные записи расписания"},
+  {id:"va8", layer:"app", x:980, y:580, type:"Объект данных", label:"plans / groups / users",
+    input:"справочные данные и учебные планы",
+    output:"выборки по группам, планам, пользователям"},
+
+  {id:"vt1", layer:"tech", x:260, y:680, type:"ПО", label:"PostgreSQL",
+    input:"SQL-запросы / JPA-операции",
+    output:"результаты запросов, сохранённые данные"},
+  {id:"vt2", layer:"tech", x:520, y:680, type:"ПО", label:"Next.js runtime",
+    input:"HTTP-запросы браузера, сборка frontend",
+    output:"HTML/JS-ответы, SSR/RSC-рендер"},
+  {id:"vt3", layer:"tech", x:760, y:680, type:"Устройство", label:"JVM / Spring host",
+    input:"HTTP(S)-запросы, конфигурация",
+    output:"REST-ответы, выполнение сервисов"},
+  {id:"vt4", layer:"tech", x:980, y:680, type:"Сеть", label:"HTTP(S) / Docker network",
+    input:"сетевые пакеты между сервисами",
+    output:"маршрутизированный трафик"}
+];
+var VIZ_DEFAULT_EDGES = [
+  ["vb1","vb7","использует"],["vb2","vb7","использует"],["vb3","vb5","исполняет"],
+  ["vb4","vb7","реализует"],["vb5","vb7","реализует"],["vb6","vb7","реализует"],
+  ["vb7","vb9","создаёт/показывает"],["vb7","vb10","читает"],["vb8","vb9","показывает"],
+  ["vb4","va6","поддерживается"],["vb5","va3","поддерживается"],["vb6","va2","поддерживается"],
+  ["vb8","va6","реализуется"],["vb7","va5","реализуется"],
+  ["va1","va5","вызывает"],["va1","va6","предоставляет"],["va2","va5","предоставляет"],
+  ["va2","va3","содержит"],["va2","va4","содержит"],["va3","va7","читает/пишет"],
+  ["va4","va8","читает/пишет"],["va5","va7","читает/пишет"],
+  ["va7","vt1","хранится в"],["va8","vt1","хранится в"],["va1","vt2","развёрнут на"],
+  ["va2","vt3","развёрнут на"],["vt2","vt3","взаимодействует по"],["vt3","vt1","JDBC/JPA"],["vt2","vt4","доступ через"],["vt3","vt4","доступ через"]
+];
+function vizLoadNodes(){
+  if(VIZ_MEM) return JSON.parse(JSON.stringify(VIZ_MEM));
+  try {
+    var raw = localStorage.getItem(VIZ_STORAGE_KEY);
+    if(raw){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr) && arr.length) return arr;
+    }
+  } catch(e){}
+  return JSON.parse(JSON.stringify(VIZ_DEFAULT_NODES));
+}
+function vizSaveNodes(nodes){
+  VIZ_MEM = JSON.parse(JSON.stringify(nodes));
+  try { localStorage.setItem(VIZ_STORAGE_KEY, JSON.stringify(nodes)); } catch(e){}
+}
+function vizLoadEdges(){
+  if(VIZ_EDGES_MEM) return JSON.parse(JSON.stringify(VIZ_EDGES_MEM));
+  try {
+    var raw = localStorage.getItem(VIZ_EDGES_KEY);
+    if(raw){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) return arr;
+    }
+  } catch(e){}
+  return JSON.parse(JSON.stringify(VIZ_DEFAULT_EDGES));
+}
+function vizSaveEdges(edges){
+  VIZ_EDGES_MEM = JSON.parse(JSON.stringify(edges));
+  try { localStorage.setItem(VIZ_EDGES_KEY, JSON.stringify(edges)); } catch(e){}
+}
+function vizResetNodes(){
+  VIZ_MEM = null;
+  VIZ_EDGES_MEM = null;
+  try { localStorage.removeItem(VIZ_STORAGE_KEY); localStorage.removeItem(VIZ_EDGES_KEY); } catch(e){}
+}
+
+function drawArchiViz(){
+  if(VIZ_CLEANUP){ try { VIZ_CLEANUP(); } catch(e){} VIZ_CLEANUP = null; }
+  var svgOld = document.getElementById("viz-arch");
+  if(!svgOld) return;
+  var svg = svgOld.cloneNode(false);
+  svg.style.cursor = "";
+  svgOld.parentNode.replaceChild(svg, svgOld);
+
+  const LAYERS_V = [
+    {key:"biz", name:"Бизнес-слой"},
+    {key:"app", name:"Слой приложений"},
+    {key:"tech", name:"Технологический слой"}
+  ];
+  const nodes = vizLoadNodes();
+  const storedEdges = vizLoadEdges();
+  const edges = storedEdges.filter(function(e){
+    return nodes.some(function(n){ return n.id===e[0]; }) && nodes.some(function(n){ return n.id===e[1]; });
+  });
+  const TYPE_META_V = {
+    "Роль":{shape:"ellipse",w:132,h:44,cls:"node-biz"},
+    "Процесс":{shape:"round",w:160,h:46,cls:"node-biz"},
+    "Функция":{shape:"round",w:150,h:46,cls:"node-biz"},
+    "Сервис":{shape:"hex",w:160,h:50,cls:"node-biz"},
+    "Интерфейс":{shape:"rect",w:170,h:40,cls:"node-biz"},
+    "Объект":{shape:"rect",w:170,h:40,cls:"node-biz"},
+    "Приложение":{shape:"round",w:170,h:46,cls:"node-app"},
+    "Компонент":{shape:"round",w:170,h:46,cls:"node-app"},
+    "Объект данных":{shape:"rect",w:160,h:40,cls:"node-app"},
+    "ПО":{shape:"rect",w:170,h:40,cls:"node-tech"},
+    "Устройство":{shape:"rect",w:170,h:40,cls:"node-tech"},
+    "Сеть":{shape:"ellipse",w:170,h:44,cls:"node-tech"}
+  };
+  const DESCR_V = {
+    vb1:"Внешний пользователь: просматривает публичное расписание по группе/потоку/факультету.",
+    vb2:"Преподаватель: видит своё расписание и отмечает проведение занятий.",
+    vb3:"Администратор/декан/диспетчер: управляет справочниками, УП, расписанием и контролем.",
+    vb4:"Бизнес-процесс получения опубликованного расписания.",
+    vb5:"Бизнес-процесс формирования и публикации расписания (включая проверку конфликтов).",
+    vb6:"Бизнес-процесс фиксации и контроля проведённых занятий.",
+    vb7:"Бизнес-сервис предоставления актуального расписания и связанных данных.",
+    vb8:"Единый web-интерфейс системы (публичная часть + кабинеты).",
+    vb9:"Результат публикации расписания для пользователей.",
+    vb10:"Нормативные и отчётные данные: учебный план, нагрузка, прогресс.",
+    va1:"Клиентское приложение Next.js: страницы /schedule, /admin/*, /teacher/*, настройки.",
+    va2:"Серверное приложение Spring Boot с REST API и бизнес-логикой.",
+    va3:"Модуль конструктора расписания: CRUD занятий, конфликты, публикация, master-view.",
+    va4:"Импорт учебных планов Excel, настройки импорта и публичного расписания.",
+    va5:"REST API, аутентификация JWT, RBAC и проверка прав доступа.",
+    va6:"Интерфейс приложения: экраны просмотра, администрирования и контроля.",
+    va7:"Данные расписания: schedule_entries (дата, слот, группа, предмет, преподаватель, аудитория, статус).",
+    va8:"Справочники и планы: users/roles, groups, teachers, rooms, subjects, curriculum_plans/items, settings.",
+    vt1:"СУБД PostgreSQL — основное хранилище.",
+    vt2:"Среда выполнения Next.js/Node.js для frontend.",
+    vt3:"JVM/Spring Boot runtime для backend.",
+    vt4:"Сетевое взаимодействие по HTTP(S), контейнерная сеть Docker."
+  };
+  const COL_V = {biz:"#1a73e8", app:"#34a853", tech:"#f9ab00"};
+  const LAYER_RU = ["бизнес","приложения","технология"];
+  const LAYER_LABEL_Y = {biz:30, app:395, tech:660};
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const el = (tag) => document.createElementNS(SVGNS, tag);
+
+  const defs = el("defs");
+  LAYERS_V.forEach(function(L){
+    const m = el("marker"); m.setAttribute("id","viz-arr-"+L.key);
+    m.setAttribute("markerWidth","8"); m.setAttribute("markerHeight","8");
+    m.setAttribute("refX","7"); m.setAttribute("refY","3"); m.setAttribute("orient","auto");
+    m.innerHTML = '<path d="M0,0 L7,3 L0,6 Z" fill="'+COL_V[L.key]+'"/>';
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+  const bgRect = el("rect"); bgRect.setAttribute("width","100%"); bgRect.setAttribute("height","100%");
+  bgRect.setAttribute("fill","#ffffff"); svg.appendChild(bgRect);
+  const g = el("g"); svg.appendChild(g);
+
+  [360, 640].forEach(function(y){
+    const ln = el("line");
+    ln.setAttribute("x1","20"); ln.setAttribute("x2","1160");
+    ln.setAttribute("y1", y); ln.setAttribute("y2", y);
+    ln.setAttribute("stroke","#c9d2e3"); ln.setAttribute("stroke-width","1.2");
+    ln.setAttribute("stroke-dasharray","7 5");
+    g.appendChild(ln);
+  });
+  LAYERS_V.forEach(function(L){
+    const t = el("text"); t.setAttribute("x",20); t.setAttribute("y",LAYER_LABEL_Y[L.key]);
+    t.setAttribute("class","layer-label"); t.textContent = L.name;
+    t.setAttribute("data-layer",L.key); g.appendChild(t);
+  });
+  const gEdges = el("g"); g.appendChild(gEdges);
+
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d");
+  const FONT = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const LINE_H = 15, PAD_X = 12, PAD_Y = 10;
+  function textWidth(text){ mctx.font = FONT; return mctx.measureText(text).width; }
+  function wrapText(text, maxW){
+    const words = String(text==null?"":text).split(/\s+/).filter(Boolean);
+    if(!words.length) return [""];
+    const lines = []; let cur = "";
+    for(let k=0;k<words.length;k++){
+      const w = words[k];
+      const test = cur ? cur + " " + w : w;
+      if(textWidth(test) <= maxW || !cur) cur = test;
+      else { lines.push(cur); cur = w; }
+    }
+    if(cur) lines.push(cur);
+    return lines;
+  }
+  function nodeMeta(n){ return TYPE_META_V[n.type] || TYPE_META_V["Компонент"]; }
+  function geom(n){
+    const m = nodeMeta(n);
+    let scale = 1, lines = [n.label || ""];
+    for(let it=0; it<8; it++){
+      const w = m.w * scale;
+      const avail = Math.max(20, w - PAD_X*2);
+      lines = wrapText(n.label, avail);
+      let maxLine = 0;
+      for(let k=0;k<lines.length;k++) maxLine = Math.max(maxLine, textWidth(lines[k]));
+      const needW = maxLine + PAD_X*2;
+      const needH = lines.length*LINE_H + PAD_Y*2;
+      const target = Math.max(1, needW/m.w, needH/m.h);
+      if(target <= scale + 0.001) break;
+      scale = target;
+    }
+    const w = m.w * scale, h = m.h * scale;
+    const avail = Math.max(20, w - PAD_X*2);
+    lines = wrapText(n.label, avail);
+    return {x: n.x - (w - m.w)/2, y: n.y - (h - m.h)/2, w: w, h: h, lines: lines, m: m};
+  }
+  function nodeById(id){ return nodes.find(function(n){ return n.id===id; }); }
+  function isBackend(n){ return !!n && (n.id==="va2" || /backend/i.test(n.label||"")); }
+  function baseCenter(n){ const m = nodeMeta(n); return {x:n.x + m.w/2, y:n.y + m.h/2}; }
+  function centerOff(n, dx, dy){ const m = nodeMeta(n); return {x:n.x + m.w/2 + dx, y:n.y + m.h/2 + dy}; }
+  function edgeD(A, B, i){
+    const bend = (i % 2 === 0) ? 0 : 10;
+    return bend
+      ? "M"+A.x+","+A.y+" C"+(A.x+70)+","+(A.y-bend)+" "+(B.x-70)+","+(B.y+bend)+" "+B.x+","+B.y
+      : "M"+A.x+","+A.y+" L"+B.x+","+B.y;
+  }
+  function layerOf(id){ const n = nodeById(id); return n ? n.layer : "biz"; }
+  function toLocal(ev){
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    const ctm = g.getScreenCTM();
+    if(!ctm) return {x:0, y:0};
+    return pt.matrixTransform(ctm.inverse());
+  }
+  function esc(v){
+    return String(v==null?"":v).replace(/[&<>"']/g, function(ch){
+      if(ch==="&") return "&amp;";
+      if(ch==="<") return "&lt;";
+      if(ch===">") return "&gt;";
+      if(ch==='"') return "&quot;";
+      return "&#39;";
+    });
+  }
+
+  const card = document.getElementById("viz-card");
+  let selected = null;
+  let nodeDrag = null;
+  let panDrag = null;
+  const edgeEls = [];
+
+  function resetCard(){ card.innerHTML = '<div class="empty">Наведите курсор на элемент или кликните по связи — появится информация о входе и выходе.</div>'; }
+  function clearEdges(){ svg.querySelectorAll(".edge").forEach(function(p){ p.style.opacity = ".85"; p.style.stroke = ""; }); }
+  function highlightNode(id){ svg.querySelectorAll(".edge").forEach(function(p){ p.style.opacity = (p.dataset.from===id||p.dataset.to===id) ? "1" : ".15"; }); }
+  function focusEdge(p){ svg.querySelectorAll(".edge").forEach(function(x){ x.style.opacity = (x===p) ? "1" : ".15"; x.style.stroke = ""; }); p.style.stroke = "#1f2430"; }
+
+  function showNode(id){
+    const n = nodeById(id); if(!n) return;
+    const incoming = edges.filter(function(e){ return e[1]===id; }).map(function(e){ return esc(nodeById(e[0]).label)+" → ("+esc(e[2])+")"; });
+    const outgoing = edges.filter(function(e){ return e[0]===id; }).map(function(e){ return "("+esc(e[2])+") → "+esc(nodeById(e[1]).label); });
+    const cap = n.caption || n.type;
+    card.innerHTML = '<div class="card"><h3>'+esc(n.label)+' <span class="tag" style="background:'+COL_V[n.layer]+'">'+LAYER_RU[LAYERS_V.findIndex(function(L){return L.key===n.layer;})]+'</span></h3>'
+      +'<p><b>Подпись:</b> '+esc(cap)+' · <b>Тип:</b> '+esc(n.type)+'</p><p>'+esc(DESCR_V[id]||"")+'</p>'
+      +'<div class="list"><b>Вход:</b><br>'+esc(n.input||"—")+'</div>'
+      +'<div class="list"><b>Выход:</b><br>'+esc(n.output||"—")+'</div>'
+      +'<div class="list"><b>Входящие связи:</b><br>'+(incoming.length?incoming.join("<br>"):"нет")+'</div>'
+      +'<div class="list"><b>Исходящие связи:</b><br>'+(outgoing.length?outgoing.join("<br>"):"нет")+'</div>'
+      +'<div class="row" style="margin-top:8px"><button type="button" data-edit="'+esc(n.id)+'">Редактировать</button></div>'
+      +(isBackend(n) ? '<p style="margin-top:8px;color:#1d4ed8"><b>Двойной клик по элементу</b> — открыть программный слой (классы Backend).</p>' : '')
+      +'</div>';
+  }
+  function showEdge(index){
+    const e = edges[index]; if(!e) return;
+    const from = nodeById(e[0]), to = nodeById(e[1]); if(!from || !to) return;
+    card.innerHTML = '<div class="card"><h3>'+esc(from.label)+' → '+esc(to.label)+'</h3>'
+      +'<p><b>Связь:</b> '+esc(e[2])+'</p>'
+      +'<div class="list"><b>Выход передающего — '+esc(from.label)+':</b><br>'+esc(from.output||"—")+'</div>'
+      +'<div class="list"><b>Вход принимающего — '+esc(to.label)+':</b><br>'+esc(to.input||"—")+'</div></div>';
+  }
+  function openEditor(id){
+    const n = nodeById(id); if(!n) return;
+    card.innerHTML = '<form class="viz-edit" data-edit-form="'+esc(id)+'"><div class="card"><h3>Редактирование элемента</h3>'
+      +'<label>Название<input type="text" name="label" value="'+esc(n.label)+'"></label>'
+      +'<label>Подпись над элементом<input type="text" name="caption" value="'+esc(n.caption||n.type)+'"></label>'
+      +'<label>Вход (что получает)<textarea name="input">'+esc(n.input||"")+'</textarea></label>'
+      +'<label>Выход (что отдаёт)<textarea name="output">'+esc(n.output||"")+'</textarea></label>'
+      +'<div class="row"><button type="submit">Сохранить</button>'
+      +'<button type="button" data-cancel>Отмена</button>'
+      +'<button type="button" class="danger" data-delete>Удалить</button></div></div></form>';
+  }
+
+  function inlineEditText(textEl, value, onCommit){
+    const stage = svg.parentElement;
+    if(!stage) return;
+    const sr = stage.getBoundingClientRect();
+    const tr = textEl.getBoundingClientRect();
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.className = "viz-inline-input";
+    inp.value = value;
+    const w = Math.max(130, tr.width + 48);
+    inp.style.left = (tr.left - sr.left + tr.width/2 - w/2) + "px";
+    inp.style.top = (tr.top - sr.top - 3) + "px";
+    inp.style.width = w + "px";
+    stage.appendChild(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    function finish(commit){
+      if(done) return; done = true;
+      const v = inp.value.trim();
+      if(inp.parentNode) inp.parentNode.removeChild(inp);
+      if(commit && v) onCommit(v);
+    }
+    inp.addEventListener("keydown", function(ev){
+      if(ev.key==="Enter"){ ev.preventDefault(); finish(true); }
+      else if(ev.key==="Escape"){ ev.preventDefault(); finish(false); }
+    });
+    inp.addEventListener("blur", function(){ finish(true); });
+  }
+
+  card.onclick = function(ev){
+    const t = ev.target;
+    if(!t || !t.getAttribute) return;
+    if(t.getAttribute("data-edit")){ openEditor(t.getAttribute("data-edit")); }
+    else if(t.hasAttribute("data-cancel")){ if(selected && selected.type==="node") showNode(selected.id); else resetCard(); }
+    else if(t.hasAttribute("data-delete")){
+      if(!selected || selected.type!=="node") return;
+      const idx = nodes.findIndex(function(n){ return n.id===selected.id; });
+      if(idx>=0){
+        const delId = selected.id;
+        nodes.splice(idx,1);
+        vizSaveNodes(nodes);
+        vizSaveEdges(storedEdges.filter(function(ed){ return ed[0]!==delId && ed[1]!==delId; }));
+        selected = null;
+        drawArchiViz();
+      }
+    }
+  };
+  card.onsubmit = function(ev){
+    ev.preventDefault();
+    const form = ev.target;
+    const id = form.getAttribute("data-edit-form");
+    const n = nodeById(id); if(!n) return;
+    const newLabel = form.elements.label.value.trim();
+    if(newLabel) n.label = newLabel;
+    const cap = form.elements.caption.value.trim();
+    n.caption = cap || n.type;
+    n.input = form.elements.input.value;
+    n.output = form.elements.output.value;
+    vizSaveNodes(nodes);
+    VIZ_AFTER = {type:"node", id:id};
+    drawArchiViz();
+  };
+
+  document.getElementById("viz-add").onclick = function(){
+    const id = "vn" + Date.now().toString(36);
+    nodes.push({id:id, layer:"app", x:140, y:522, type:"Компонент", caption:"Компонент", label:"Новый элемент", input:"", output:""});
+    vizSaveNodes(nodes);
+    VIZ_AFTER = {type:"node", id:id};
+    VIZ_OPEN_EDIT = id;
+    drawArchiViz();
+  };
+  document.getElementById("viz-reset").onclick = function(){
+    vizResetNodes();
+    VIZ_VIEW = {x:0, y:0, z:1};
+    VIZ_AFTER = null; VIZ_OPEN_EDIT = null;
+    drawArchiViz();
+  };
+
+  nodes.forEach(function(n){
+    const gm = geom(n);
+    const meta = gm.m;
+    const grp = el("g");
+    grp.setAttribute("data-id",n.id); grp.setAttribute("data-layer",n.layer);
+    let sh;
+    if(meta.shape==="ellipse"){
+      sh = el("ellipse");
+      sh.setAttribute("cx", gm.x+gm.w/2); sh.setAttribute("cy", gm.y+gm.h/2);
+      sh.setAttribute("rx", gm.w/2); sh.setAttribute("ry", gm.h/2);
+    } else if(meta.shape==="hex"){
+      sh = el("path");
+      sh.setAttribute("d","M"+(gm.x+12)+","+gm.y+" L"+(gm.x+gm.w-12)+","+gm.y+" L"+(gm.x+gm.w)+","+(gm.y+gm.h/2)+" L"+(gm.x+gm.w-12)+","+(gm.y+gm.h)+" L"+(gm.x+12)+","+(gm.y+gm.h)+" L"+gm.x+","+(gm.y+gm.h/2)+" Z");
+    } else {
+      sh = el("rect"); sh.setAttribute("x",gm.x); sh.setAttribute("y",gm.y);
+      sh.setAttribute("width",gm.w); sh.setAttribute("height",gm.h); sh.setAttribute("rx",8);
+    }
+    sh.setAttribute("class","node "+meta.cls); grp.appendChild(sh);
+
+    const startY = gm.y + gm.h/2 - (gm.lines.length-1)*LINE_H/2 + 4;
+    gm.lines.forEach(function(line,i){
+      const lbl = el("text"); lbl.setAttribute("class","lbl");
+      lbl.setAttribute("x", gm.x+gm.w/2); lbl.setAttribute("y", startY+i*LINE_H);
+      lbl.setAttribute("text-anchor","middle"); lbl.textContent = line; grp.appendChild(lbl);
+      lbl.addEventListener("dblclick", function(ev){
+        ev.stopPropagation(); ev.preventDefault();
+        if(isBackend(n)){ openClassLayer(); return; }
+        inlineEditText(lbl, n.label, function(v){ n.label = v; vizSaveNodes(nodes); VIZ_AFTER = {type:"node", id:n.id}; drawArchiViz(); });
+      });
+    });
+    const badge = el("text"); badge.setAttribute("class","badge");
+    badge.setAttribute("x", gm.x+gm.w/2); badge.setAttribute("y", gm.y-4);
+    badge.setAttribute("text-anchor","middle"); badge.textContent = n.caption || n.type; grp.appendChild(badge);
+    badge.addEventListener("dblclick", function(ev){
+      ev.stopPropagation(); ev.preventDefault();
+      if(isBackend(n)){ openClassLayer(); return; }
+      inlineEditText(badge, n.caption || n.type, function(v){ n.caption = v; vizSaveNodes(nodes); VIZ_AFTER = {type:"node", id:n.id}; drawArchiViz(); });
+    });
+
+    grp.addEventListener("mousedown", function(ev){
+      if(ev.button!==0) return;
+      ev.stopPropagation();
+      const local = toLocal(ev);
+      nodeDrag = {n:n, grp:grp, start:local, ox:n.x, oy:n.y, dx:0, dy:0, moved:false};
+    });
+    grp.addEventListener("mouseenter", function(){ if(!selected){ showNode(n.id); highlightNode(n.id); } });
+    grp.addEventListener("mouseleave", function(){ if(!selected){ clearEdges(); } });
+    grp.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      selected = {type:"node", id:n.id}; showNode(n.id); highlightNode(n.id);
+    });
+    grp.addEventListener("dblclick", function(ev){
+      ev.stopPropagation(); ev.preventDefault();
+      if(isBackend(n)) openClassLayer();
+    });
+    g.appendChild(grp);
+  });
+
+  edges.forEach(function(e,i){
+    const d = edgeD(baseCenter(nodeById(e[0])), baseCenter(nodeById(e[1])), i);
+    const p = el("path");
+    p.setAttribute("class","edge"); p.setAttribute("d",d);
+    p.setAttribute("data-from",e[0]); p.setAttribute("data-to",e[1]); p.setAttribute("data-index",i);
+    p.setAttribute("marker-end","url(#viz-arr-"+layerOf(e[0])+")");
+    const hit = el("path");
+    hit.setAttribute("class","edge-hit"); hit.setAttribute("d",d);
+    hit.setAttribute("data-from",e[0]); hit.setAttribute("data-to",e[1]); hit.setAttribute("data-index",i);
+    hit.addEventListener("mouseenter", function(){ if(!selected) focusEdge(p); });
+    hit.addEventListener("mouseleave", function(){ if(!selected) clearEdges(); });
+    hit.addEventListener("click", function(ev){ ev.stopPropagation(); selected = {type:"edge", index:i}; focusEdge(p); showEdge(i); });
+    gEdges.appendChild(p); gEdges.appendChild(hit);
+    edgeEls.push({e:e, i:i, p:p, hit:hit});
+  });
+
+  const chips = document.getElementById("viz-chips");
+  chips.innerHTML = "";
+  const visible = {biz:true, app:true, tech:true};
+  LAYERS_V.forEach(function(L){
+    const b = document.createElement("button");
+    b.className = "chip on"; b.textContent = L.name; b.dataset.layer = L.key;
+    b.onclick = function(){
+      visible[L.key] = !visible[L.key];
+      svg.querySelectorAll('[data-layer="'+L.key+'"]').forEach(function(x){ x.style.display = visible[L.key] ? "" : "none"; });
+      svg.querySelectorAll(".edge").forEach(function(p){
+        if(layerOf(p.dataset.from)===L.key || layerOf(p.dataset.to)===L.key){
+          p.style.display = (visible[layerOf(p.dataset.from)] && visible[layerOf(p.dataset.to)]) ? "" : "none";
+        }
+      });
+      b.classList.toggle("on", visible[L.key]);
+    };
+    chips.appendChild(b);
+  });
+
+  function applyView(){ g.setAttribute("transform","translate("+VIZ_VIEW.x+","+VIZ_VIEW.y+") scale("+VIZ_VIEW.z+")"); }
+  applyView();
+
+  svg.addEventListener("mousedown", function(e){
+    if(e.target===svg || e.target===bgRect) panDrag = {x:e.clientX, y:e.clientY};
+  });
+  svg.addEventListener("wheel", function(e){
+    e.preventDefault();
+    VIZ_VIEW.z = Math.min(Math.max(VIZ_VIEW.z*(e.deltaY<0?1.08:0.93),0.5),2.5);
+    applyView();
+  }, {passive:false});
+  svg.addEventListener("click", function(){
+    selected = null; resetCard(); clearEdges();
+  });
+
+  function onWinMove(ev){
+    if(nodeDrag){
+      const local = toLocal(ev);
+      nodeDrag.dx = local.x - nodeDrag.start.x;
+      nodeDrag.dy = local.y - nodeDrag.start.y;
+      if(Math.abs(nodeDrag.dx) > 3 || Math.abs(nodeDrag.dy) > 3) nodeDrag.moved = true;
+      if(nodeDrag.moved){
+        nodeDrag.grp.setAttribute("transform","translate("+nodeDrag.dx+","+nodeDrag.dy+")");
+        edgeEls.forEach(function(er){
+          if(er.e[0]===nodeDrag.n.id || er.e[1]===nodeDrag.n.id){
+            const A = er.e[0]===nodeDrag.n.id ? centerOff(nodeDrag.n, nodeDrag.dx, nodeDrag.dy) : baseCenter(nodeById(er.e[0]));
+            const B = er.e[1]===nodeDrag.n.id ? centerOff(nodeDrag.n, nodeDrag.dx, nodeDrag.dy) : baseCenter(nodeById(er.e[1]));
+            const d = edgeD(A, B, er.i);
+            er.p.setAttribute("d", d); er.hit.setAttribute("d", d);
+          }
+        });
+      }
+    } else if(panDrag){
+      VIZ_VIEW.x += ev.clientX - panDrag.x;
+      VIZ_VIEW.y += ev.clientY - panDrag.y;
+      panDrag = {x:ev.clientX, y:ev.clientY};
+      applyView();
+    }
+  }
+  function onWinUp(){
+    if(nodeDrag){
+      if(nodeDrag.moved){
+        nodeDrag.n.x = nodeDrag.ox + nodeDrag.dx;
+        nodeDrag.n.y = nodeDrag.oy + nodeDrag.dy;
+        vizSaveNodes(nodes);
+        VIZ_AFTER = {type:"node", id:nodeDrag.n.id};
+        nodeDrag = null;
+        drawArchiViz();
+        return;
+      }
+      nodeDrag = null;
+    }
+    panDrag = null;
+  }
+  window.addEventListener("mousemove", onWinMove);
+  window.addEventListener("mouseup", onWinUp);
+  VIZ_CLEANUP = function(){
+    window.removeEventListener("mousemove", onWinMove);
+    window.removeEventListener("mouseup", onWinUp);
+  };
+
+  if(VIZ_OPEN_EDIT){ openEditor(VIZ_OPEN_EDIT); VIZ_OPEN_EDIT = null; }
+  else if(VIZ_AFTER){ selected = VIZ_AFTER; if(VIZ_AFTER.type==="node"){ showNode(VIZ_AFTER.id); highlightNode(VIZ_AFTER.id); } VIZ_AFTER = null; }
+}
+var VIZ_CLASSES = [{"name":"AdminConductedScheduleController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AdminController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AdminRoleController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AdminService","kind":"service","pkg":"com.wol.backend.service"},{"name":"AdminUserController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AiActionService","kind":"service","pkg":"com.wol.backend.service"},{"name":"AiAssistantController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AiChatMessage","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"AiChatRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"AiChatResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"AuthController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"AuthResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"AuthService","kind":"service","pkg":"com.wol.backend.service"},{"name":"BulkDeleteResult","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"ConductedLessonResponse","kind":"dto","pkg":"com.wol.backend.dto.conducted"},{"name":"ConductedScheduleService","kind":"service","pkg":"com.wol.backend.service"},{"name":"ConductedStatusRequest","kind":"dto","pkg":"com.wol.backend.dto.conducted"},{"name":"ConflictCheckRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"ConflictException","kind":"exception","pkg":"com.wol.backend.exception"},{"name":"ConflictResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"ContextBuilderService","kind":"service","pkg":"com.wol.backend.service"},{"name":"CorsConfig","kind":"config","pkg":"com.wol.backend.config"},{"name":"CurriculumEntry","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"CurriculumExcelParser","kind":"service","pkg":"com.wol.backend.service"},{"name":"CurriculumImportController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"CurriculumImportResult","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumImportSettings","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"CurriculumImportSettingsDto","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumImportSettingsRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"CurriculumImportSettingsService","kind":"service","pkg":"com.wol.backend.service"},{"name":"CurriculumItem","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"CurriculumPlan","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"CurriculumPlanController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"CurriculumPlanDetail","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumPlanInitializer","kind":"config","pkg":"com.wol.backend.config"},{"name":"CurriculumPlanItem","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"CurriculumPlanItemDto","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumPlanItemRequest","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumPlanRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"CurriculumPlanRequest","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumPlanService","kind":"service","pkg":"com.wol.backend.service"},{"name":"CurriculumPlanSummary","kind":"dto","pkg":"com.wol.backend.dto.curriculum"},{"name":"CurriculumRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"CurriculumRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"CurriculumResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"DashboardStatsResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"DataSeeder","kind":"config","pkg":"com.wol.backend.config"},{"name":"Enrollment","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"EnrollmentRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"GeneratorController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"GeneratorRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"GeneratorResult","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"GlobalExceptionHandler","kind":"exception","pkg":"com.wol.backend.exception"},{"name":"Group","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"GroupController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"GroupProgressController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"GroupProgressResponse","kind":"dto","pkg":"com.wol.backend.dto.groups"},{"name":"GroupProgressService","kind":"service","pkg":"com.wol.backend.service"},{"name":"GroupRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"HealthController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"JwtAuthFilter","kind":"security","pkg":"com.wol.backend.security"},{"name":"JwtService","kind":"security","pkg":"com.wol.backend.security"},{"name":"LessonType","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"LoginRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"NotFoundException","kind":"exception","pkg":"com.wol.backend.exception"},{"name":"OllamaService","kind":"service","pkg":"com.wol.backend.service"},{"name":"PendingBulkDelete","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"PermissionItem","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"PublicScheduleSettings","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"PublicScheduleSettingsController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"PublicScheduleSettingsDto","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"PublicScheduleSettingsRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"PublicScheduleSettingsService","kind":"service","pkg":"com.wol.backend.service"},{"name":"PublishRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"PublishResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"RbacInitializer","kind":"config","pkg":"com.wol.backend.config"},{"name":"RbacService","kind":"service","pkg":"com.wol.backend.service"},{"name":"ReferenceScheduleImporter","kind":"service","pkg":"com.wol.backend.service"},{"name":"ReferenceScheduleService","kind":"service","pkg":"com.wol.backend.service"},{"name":"RegisterRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"Role","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"RoleAccess","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"RoleAccessRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"RolePermissionsRequest","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"RolePermissionsResponse","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"RoleRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"RoleSummary","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"Room","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"RoomController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"RoomRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"ScheduleController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"ScheduleEntry","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"ScheduleEntryRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"ScheduleEntryRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"ScheduleEntryResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"ScheduleGeneratorService","kind":"service","pkg":"com.wol.backend.service"},{"name":"ScheduleService","kind":"service","pkg":"com.wol.backend.service"},{"name":"ScheduleStatus","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"SecurityConfig","kind":"config","pkg":"com.wol.backend.config"},{"name":"Slot","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"SlotController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"SlotCreateRequest","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"SlotFormat","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"SlotLevel","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"SlotRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"SlotResponse","kind":"dto","pkg":"com.wol.backend.dto"},{"name":"SlotService","kind":"service","pkg":"com.wol.backend.service"},{"name":"SlotStatus","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"Subject","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"SubjectController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"SubjectRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"SystemSection","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"Teacher","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"TeacherController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"TeacherReport","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"TeacherReportRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"TeacherReportStatus","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"TeacherRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"TeacherScheduleController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"TimeSlot","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"TimeSlotController","kind":"controller","pkg":"com.wol.backend.controller"},{"name":"TimeSlotRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"User","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"UserRepository","kind":"repository","pkg":"com.wol.backend.repository"},{"name":"UserRequest","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"UserRole","kind":"entity","pkg":"com.wol.backend.entity"},{"name":"UserService","kind":"service","pkg":"com.wol.backend.service"},{"name":"UserSummary","kind":"dto","pkg":"com.wol.backend.dto.rbac"},{"name":"WolBackendApplication","kind":"other","pkg":"com.wol.backend"},{"name":"WorkloadItem","kind":"dto","pkg":"com.wol.backend.dto"}];
+var VIZ_CLASS_EDGES = [["AdminConductedScheduleController","ConductedLessonResponse",3],["AdminConductedScheduleController","ConductedScheduleService",3],["AdminConductedScheduleController","ConductedStatusRequest",2],["AdminController","AdminService",3],["AdminController","CurriculumItem",3],["AdminController","CurriculumRequest",3],["AdminController","CurriculumResponse",2],["AdminController","DashboardStatsResponse",2],["AdminController","DataSeeder",3],["AdminController","ReferenceScheduleImporter",4],["AdminController","WorkloadItem",2],["AdminRoleController","RbacService",3],["AdminRoleController","RolePermissionsRequest",2],["AdminRoleController","RolePermissionsResponse",3],["AdminRoleController","RoleSummary",2],["AdminService","CurriculumEntry",7],["AdminService","CurriculumItem",7],["AdminService","CurriculumRepository",3],["AdminService","CurriculumRequest",5],["AdminService","CurriculumResponse",3],["AdminService","DashboardStatsResponse",23],["AdminService","Group",5],["AdminService","GroupRepository",3],["AdminService","LessonType",12],["AdminService","NotFoundException",8],["AdminService","ScheduleEntry",8],["AdminService","ScheduleEntryRepository",3],["AdminService","Subject",3],["AdminService","SubjectRepository",3],["AdminService","Teacher",4],["AdminService","TeacherRepository",3],["AdminService","WorkloadItem",4],["AdminUserController","RbacService",3],["AdminUserController","UserRequest",3],["AdminUserController","UserSummary",4],["AiActionService","ConflictException",2],["AiActionService","GeneratorRequest",2],["AiActionService","GeneratorResult",1],["AiActionService","Group",8],["AiActionService","GroupRepository",3],["AiActionService","LessonType",6],["AiActionService","NotFoundException",3],["AiActionService","PendingBulkDelete",5],["AiActionService","Room",4],["AiActionService","RoomRepository",3],["AiActionService","ScheduleEntry",9],["AiActionService","ScheduleEntryRepository",3],["AiActionService","ScheduleEntryRequest",3],["AiActionService","ScheduleEntryResponse",2],["AiActionService","ScheduleGeneratorService",2],["AiActionService","ScheduleService",2],["AiActionService","ScheduleStatus",2],["AiActionService","Subject",8],["AiActionService","SubjectRepository",3],["AiActionService","Teacher",7],["AiActionService","TeacherRepository",3],["AiActionService","TimeSlot",4],["AiActionService","TimeSlotRepository",3],["AiAssistantController","AiActionService",5],["AiAssistantController","AiChatMessage",4],["AiAssistantController","AiChatRequest",2],["AiAssistantController","AiChatResponse",8],["AiAssistantController","ContextBuilderService",3],["AiAssistantController","OllamaService",4],["AiAssistantController","PendingBulkDelete",3],["AiChatRequest","AiChatMessage",1],["AiChatRequest","PendingBulkDelete",1],["AiChatResponse","PendingBulkDelete",1],["AuthController","AuthResponse",3],["AuthController","AuthService",3],["AuthController","LoginRequest",2],["AuthController","RegisterRequest",2],["AuthService","AuthResponse",5],["AuthService","JwtService",3],["AuthService","LoginRequest",2],["AuthService","RbacService",3],["AuthService","RegisterRequest",2],["AuthService","User",5],["AuthService","UserRepository",3],["AuthService","UserRole",7],["ConductedScheduleService","ConductedLessonResponse",8],["ConductedScheduleService","NotFoundException",4],["ConductedScheduleService","RbacService",2],["ConductedScheduleService","ScheduleEntry",10],["ConductedScheduleService","ScheduleEntryRepository",3],["ConductedScheduleService","Teacher",4],["ConductedScheduleService","TeacherReport",10],["ConductedScheduleService","TeacherReportRepository",3],["ConductedScheduleService","TeacherReportStatus",8],["ConductedScheduleService","User",3],["ConductedScheduleService","UserRepository",3],["ContextBuilderService","AiChatMessage",3],["ContextBuilderService","Group",6],["ContextBuilderService","GroupRepository",3],["ContextBuilderService","LessonType",2],["ContextBuilderService","ScheduleEntry",10],["ContextBuilderService","ScheduleEntryRepository",3],["ContextBuilderService","ScheduleStatus",3],["ContextBuilderService","Teacher",5],["ContextBuilderService","TeacherRepository",3],["CurriculumEntry","Group",3],["CurriculumEntry","Subject",3],["CurriculumExcelParser","CurriculumPlanItemRequest",13],["CurriculumImportController","CurriculumImportResult",2],["CurriculumImportController","CurriculumImportSettingsDto",4],["CurriculumImportController","CurriculumImportSettingsService",3],["CurriculumImportController","CurriculumPlanService",3],["CurriculumImportResult","CurriculumPlanDetail",1],["CurriculumImportSettingsRepository","CurriculumImportSettings",2],["CurriculumImportSettingsService","CurriculumImportSettings",7],["CurriculumImportSettingsService","CurriculumImportSettingsDto",7],["CurriculumImportSettingsService","CurriculumImportSettingsRepository",3],["CurriculumPlan","CurriculumPlanItem",4],["CurriculumPlanController","CurriculumPlanDetail",2],["CurriculumPlanController","CurriculumPlanRequest",3],["CurriculumPlanController","CurriculumPlanService",3],["CurriculumPlanController","CurriculumPlanSummary",6],["CurriculumPlanDetail","CurriculumPlanItemDto",1],["CurriculumPlanInitializer","CurriculumPlanRepository",3],["CurriculumPlanInitializer","CurriculumPlanService",3],["CurriculumPlanInitializer","CurriculumRepository",3],["CurriculumPlanItem","CurriculumPlan",3],["CurriculumPlanRepository","CurriculumPlan",4],["CurriculumPlanRequest","CurriculumPlanItemRequest",1],["CurriculumPlanService","CurriculumExcelParser",8],["CurriculumPlanService","CurriculumImportResult",3],["CurriculumPlanService","CurriculumImportSettingsService",2],["CurriculumPlanService","CurriculumPlan",19],["CurriculumPlanService","CurriculumPlanDetail",4],["CurriculumPlanService","CurriculumPlanItem",12],["CurriculumPlanService","CurriculumPlanItemDto",3],["CurriculumPlanService","CurriculumPlanItemRequest",12],["CurriculumPlanService","CurriculumPlanRepository",3],["CurriculumPlanService","CurriculumPlanRequest",3],["CurriculumPlanService","CurriculumPlanSummary",10],["CurriculumPlanService","NotFoundException",2],["CurriculumRepository","CurriculumEntry",5],["CurriculumResponse","CurriculumItem",1],["DataSeeder","CurriculumEntry",3],["DataSeeder","CurriculumRepository",3],["DataSeeder","Group",12],["DataSeeder","GroupRepository",3],["DataSeeder","LessonType",10],["DataSeeder","ReferenceScheduleImporter",3],["DataSeeder","ReferenceScheduleService",3],["DataSeeder","Room",13],["DataSeeder","RoomRepository",3],["DataSeeder","ScheduleEntry",7],["DataSeeder","ScheduleEntryRepository",3],["DataSeeder","ScheduleStatus",2],["DataSeeder","Subject",11],["DataSeeder","SubjectRepository",3],["DataSeeder","Teacher",11],["DataSeeder","TeacherRepository",3],["DataSeeder","TimeSlot",11],["DataSeeder","TimeSlotRepository",3],["DataSeeder","User",3],["DataSeeder","UserRepository",3],["DataSeeder","UserRole",2],["Enrollment","Slot",3],["Enrollment","User",3],["EnrollmentRepository","Enrollment",2],["GeneratorController","GeneratorRequest",2],["GeneratorController","GeneratorResult",2],["GeneratorController","ScheduleGeneratorService",3],["GlobalExceptionHandler","ConflictException",2],["GlobalExceptionHandler","NotFoundException",2],["Group","CurriculumPlan",3],["GroupController","Group",8],["GroupController","GroupRepository",3],["GroupController","NotFoundException",4],["GroupProgressController","GroupProgressResponse",8],["GroupProgressController","GroupProgressService",3],["GroupProgressService","CurriculumPlan",2],["GroupProgressService","CurriculumPlanItem",1],["GroupProgressService","CurriculumPlanRepository",3],["GroupProgressService","CurriculumRepository",3],["GroupProgressService","Group",11],["GroupProgressService","GroupProgressResponse",16],["GroupProgressService","GroupRepository",3],["GroupProgressService","NotFoundException",3],["GroupProgressService","ScheduleEntry",12],["GroupProgressService","ScheduleEntryRepository",3],["GroupProgressService","TeacherReport",2],["GroupProgressService","TeacherReportRepository",3],["GroupRepository","Group",7],["JwtAuthFilter","JwtService",2],["PublicScheduleSettingsController","PublicScheduleSettingsDto",5],["PublicScheduleSettingsController","PublicScheduleSettingsService",3],["PublicScheduleSettingsRepository","PublicScheduleSettings",2],["PublicScheduleSettingsService","PublicScheduleSettings",7],["PublicScheduleSettingsService","PublicScheduleSettingsDto",19],["PublicScheduleSettingsService","PublicScheduleSettingsRepository",3],["RbacInitializer","RbacService",3],["RbacInitializer","Role",2],["RbacInitializer","RoleRepository",3],["RbacInitializer","Teacher",4],["RbacInitializer","TeacherRepository",3],["RbacInitializer","User",3],["RbacInitializer","UserRepository",3],["RbacInitializer","UserRole",6],["RbacService","NotFoundException",4],["RbacService","PermissionItem",3],["RbacService","Role",12],["RbacService","RoleAccess",14],["RbacService","RoleAccessRepository",3],["RbacService","RolePermissionsRequest",3],["RbacService","RolePermissionsResponse",4],["RbacService","RoleRepository",3],["RbacService","RoleSummary",3],["RbacService","SystemSection",33],["RbacService","Teacher",6],["RbacService","TeacherRepository",3],["RbacService","User",8],["RbacService","UserRepository",3],["RbacService","UserRequest",3],["RbacService","UserRole",8],["RbacService","UserSummary",6],["ReferenceScheduleImporter","CurriculumEntry",3],["ReferenceScheduleImporter","CurriculumRepository",3],["ReferenceScheduleImporter","Group",9],["ReferenceScheduleImporter","GroupRepository",3],["ReferenceScheduleImporter","LessonType",4],["ReferenceScheduleImporter","ReferenceScheduleService",11],["ReferenceScheduleImporter","Room",6],["ReferenceScheduleImporter","RoomRepository",3],["ReferenceScheduleImporter","ScheduleEntry",3],["ReferenceScheduleImporter","ScheduleEntryRepository",3],["ReferenceScheduleImporter","ScheduleStatus",2],["ReferenceScheduleImporter","Subject",9],["ReferenceScheduleImporter","SubjectRepository",3],["ReferenceScheduleImporter","Teacher",6],["ReferenceScheduleImporter","TeacherRepository",3],["ReferenceScheduleImporter","TimeSlot",8],["ReferenceScheduleImporter","TimeSlotRepository",3],["ReferenceScheduleService","LessonType",6],["ReferenceScheduleService","Teacher",2],["RegisterRequest","UserRole",2],["RoleAccess","Role",3],["RoleAccess","SystemSection",3],["RoleAccessRepository","RoleAccess",4],["RoleAccessRepository","SystemSection",2],["RolePermissionsResponse","PermissionItem",1],["RoleRepository","Role",4],["RoomController","NotFoundException",4],["RoomController","Room",8],["RoomController","RoomRepository",3],["RoomRepository","Room",3],["ScheduleController","BulkDeleteResult",2],["ScheduleController","ConflictCheckRequest",2],["ScheduleController","ConflictResponse",2],["ScheduleController","PublishRequest",2],["ScheduleController","PublishResponse",2],["ScheduleController","ScheduleEntryRequest",3],["ScheduleController","ScheduleEntryResponse",5],["ScheduleController","ScheduleService",3],["ScheduleController","ScheduleStatus",3],["ScheduleEntry","Group",3],["ScheduleEntry","LessonType",3],["ScheduleEntry","Room",3],["ScheduleEntry","ScheduleStatus",4],["ScheduleEntry","Subject",3],["ScheduleEntry","Teacher",3],["ScheduleEntry","TimeSlot",3],["ScheduleEntryRepository","LessonType",2],["ScheduleEntryRepository","ScheduleEntry",17],["ScheduleEntryRepository","ScheduleStatus",7],["ScheduleEntryRequest","LessonType",2],["ScheduleEntryRequest","ScheduleStatus",2],["ScheduleEntryResponse","Group",2],["ScheduleEntryResponse","LessonType",2],["ScheduleEntryResponse","Room",2],["ScheduleEntryResponse","ScheduleStatus",2],["ScheduleEntryResponse","Subject",2],["ScheduleEntryResponse","Teacher",2],["ScheduleEntryResponse","TimeSlot",2],["ScheduleGeneratorService","CurriculumEntry",6],["ScheduleGeneratorService","CurriculumRepository",3],["ScheduleGeneratorService","GeneratorRequest",2],["ScheduleGeneratorService","GeneratorResult",4],["ScheduleGeneratorService","Group",6],["ScheduleGeneratorService","GroupRepository",3],["ScheduleGeneratorService","LessonType",10],["ScheduleGeneratorService","ReferenceScheduleService",3],["ScheduleGeneratorService","Room",12],["ScheduleGeneratorService","RoomRepository",3],["ScheduleGeneratorService","ScheduleEntry",7],["ScheduleGeneratorService","ScheduleEntryRepository",3],["ScheduleGeneratorService","ScheduleStatus",3],["ScheduleGeneratorService","Subject",5],["ScheduleGeneratorService","Teacher",16],["ScheduleGeneratorService","TeacherRepository",3],["ScheduleGeneratorService","TimeSlot",11],["ScheduleGeneratorService","TimeSlotRepository",3],["ScheduleService","BulkDeleteResult",3],["ScheduleService","ConflictCheckRequest",2],["ScheduleService","ConflictException",2],["ScheduleService","ConflictResponse",3],["ScheduleService","Group",7],["ScheduleService","GroupRepository",3],["ScheduleService","NotFoundException",8],["ScheduleService","PublishResponse",4],["ScheduleService","Room",2],["ScheduleService","RoomRepository",3],["ScheduleService","ScheduleEntry",11],["ScheduleService","ScheduleEntryRepository",3],["ScheduleService","ScheduleEntryRequest",5],["ScheduleService","ScheduleEntryResponse",7],["ScheduleService","ScheduleStatus",13],["ScheduleService","Subject",2],["ScheduleService","SubjectRepository",3],["ScheduleService","Teacher",2],["ScheduleService","TeacherRepository",3],["ScheduleService","TimeSlot",2],["ScheduleService","TimeSlotRepository",3],["SecurityConfig","JwtAuthFilter",3],["Slot","Enrollment",3],["Slot","SlotFormat",3],["Slot","SlotLevel",3],["Slot","SlotStatus",4],["Slot","User",3],["SlotController","SlotCreateRequest",2],["SlotController","SlotResponse",3],["SlotController","SlotService",3],["SlotCreateRequest","SlotFormat",2],["SlotCreateRequest","SlotLevel",2],["SlotRepository","Slot",2],["SlotResponse","SlotFormat",1],["SlotResponse","SlotLevel",1],["SlotResponse","SlotStatus",1],["SlotService","Slot",5],["SlotService","SlotCreateRequest",2],["SlotService","SlotRepository",3],["SlotService","SlotResponse",5],["SlotService","User",2],["SlotService","UserRepository",3],["SubjectController","NotFoundException",4],["SubjectController","Subject",8],["SubjectController","SubjectRepository",3],["SubjectRepository","Subject",3],["TeacherController","NotFoundException",4],["TeacherController","Teacher",8],["TeacherController","TeacherRepository",3],["TeacherReport","ScheduleEntry",3],["TeacherReport","Teacher",3],["TeacherReport","TeacherReportStatus",10],["TeacherReportRepository","TeacherReport",5],["TeacherRepository","Teacher",4],["TeacherScheduleController","ConductedLessonResponse",3],["TeacherScheduleController","ConductedScheduleService",3],["TeacherScheduleController","ConductedStatusRequest",2],["TimeSlotController","NotFoundException",4],["TimeSlotController","TimeSlot",8],["TimeSlotController","TimeSlotRepository",3],["TimeSlotRepository","TimeSlot",4],["User","Role",3],["User","Teacher",3],["User","UserRole",4],["UserRepository","User",4],["UserService","User",1],["UserService","UserRepository",3]];
+
+/* ---------- Программный слой ИС: классы Backend (Spring Boot) ---------- */
+var VIZ_CLASS_READY = false;
+var VIZ_CLASS_PALETTE = {
+  controller: { fill:"#dbeafe", stroke:"#2563eb", label:"Контроллеры" },
+  service:    { fill:"#dcfce7", stroke:"#16a34a", label:"Сервисы" },
+  repository: { fill:"#ede9fe", stroke:"#7c3aed", label:"Репозитории" },
+  entity:     { fill:"#fef3c7", stroke:"#d97706", label:"Сущности" },
+  dto:        { fill:"#e0f2fe", stroke:"#0284c7", label:"DTO" },
+  config:     { fill:"#ffe4e6", stroke:"#e11d48", label:"Конфигурация" },
+  security:   { fill:"#f3e8ff", stroke:"#9333ea", label:"Безопасность" },
+  exception:  { fill:"#fee2e2", stroke:"#dc2626", label:"Исключения" },
+  other:      { fill:"#f1f5f9", stroke:"#64748b", label:"Прочее" }
+};
+var VIZ_CLASS_ORDER = ["controller","service","repository","entity","dto","config","security","exception","other"];
+
+function vizClassEsc(v){
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function(ch){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch];
+  });
+}
+
+function closeClassLayer(){
+  var ov = document.getElementById("viz-class-layer");
+  if(ov) ov.hidden = true;
+}
+
+function openClassLayer(){
+  var ov = document.getElementById("viz-class-layer");
+  if(!ov) return;
+  ov.hidden = false;
+  if(!VIZ_CLASS_READY){
+    VIZ_CLASS_READY = true;
+    renderClassLayer();
+  }
+}
+
+function renderClassLayer(){
+  var svg = document.getElementById("viz-class-svg");
+  var card = document.getElementById("viz-class-card");
+  var chips = document.getElementById("viz-class-chips");
+  if(!svg || !card) return;
+  var NS = "http://www.w3.org/2000/svg";
+  function mk(tag, attrs){
+    var e = document.createElementNS(NS, tag);
+    if(attrs){ for(var k in attrs){ if(Object.prototype.hasOwnProperty.call(attrs,k)) e.setAttribute(k, attrs[k]); } }
+    return e;
+  }
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+  var classes = VIZ_CLASSES || [];
+  var byName = {};
+  classes.forEach(function(c){ byName[c.name] = c; });
+  var outAdj = {}, inAdj = {};
+  classes.forEach(function(c){ outAdj[c.name] = []; inAdj[c.name] = []; });
+  (VIZ_CLASS_EDGES || []).forEach(function(e){
+    if(!byName[e[0]] || !byName[e[1]]) return;
+    outAdj[e[0]].push({ name:e[1], w:e[2] });
+    inAdj[e[1]].push({ name:e[0], w:e[2] });
+  });
+
+  var measure = document.createElement("canvas").getContext("2d");
+  var FONT = '600 10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  measure.font = FONT;
+  function splitName(name){
+    return String(name || "").match(/[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g) || [String(name || "")];
+  }
+  function packTokens(tokens, maxW){
+    var lines = [], cur = "";
+    tokens.forEach(function(tok){
+      var trial = cur + tok;
+      if(cur && measure.measureText(trial).width > maxW){ lines.push(cur); cur = tok; }
+      else { cur = trial; }
+    });
+    if(cur) lines.push(cur);
+    return lines;
+  }
+  function fitName(name, startW){
+    var tokens = splitName(name);
+    var w = Math.max(56, startW - 12);
+    var lines = packTokens(tokens, w);
+    var guard = 0;
+    while(lines.length > 3 && w < 156 && guard++ < 60){ w += 8; lines = packTokens(tokens, w); }
+    var maxLine = 0;
+    lines.forEach(function(l){ maxLine = Math.max(maxLine, measure.measureText(l).width); });
+    return { lines:lines, w:Math.max(startW, maxLine + 14) };
+  }
+
+  var nodes = classes.map(function(c){
+    var deg = outAdj[c.name].length + inAdj[c.name].length;
+    var baseW = 82 + 11 * Math.sqrt(deg);
+    var baseH = 32 + 5 * Math.sqrt(deg);
+    var fit = fitName(c.name, baseW);
+    var h = Math.max(baseH, fit.lines.length * 12 + 12);
+    return {
+      name:c.name, pkg:c.pkg, kind:c.kind, deg:deg, lines:fit.lines,
+      w:fit.w, h:h, x:0, y:0
+    };
+  });
+  var nodeByName = {};
+  nodes.forEach(function(n){ nodeByName[n.name] = n; });
+
+  var groups = {};
+  nodes.forEach(function(n){ (groups[n.kind] = groups[n.kind] || []).push(n); });
+
+  var kindRank = {};
+  VIZ_CLASS_ORDER.forEach(function(k, i){ kindRank[k] = i; });
+  var ordered = nodes.slice().sort(function(a, b){
+    return (kindRank[a.kind] - kindRank[b.kind]) || (b.deg - a.deg) || a.name.localeCompare(b.name);
+  });
+
+  var PAD_X = 36, PAD_Y = 38, GAP_X = 38, GAP_Y = 16, TARGET_H = 920;
+  var cols = [], cur = { nodes:[], h:0, w:0 };
+  ordered.forEach(function(n){
+    if(cur.nodes.length && cur.h + n.h + GAP_Y > TARGET_H){ cols.push(cur); cur = { nodes:[], h:0, w:0 }; }
+    cur.nodes.push(n);
+    cur.h += n.h + GAP_Y;
+    cur.w = Math.max(cur.w, n.w);
+  });
+  if(cur.nodes.length) cols.push(cur);
+
+  var maxH = 0;
+  cols.forEach(function(col){ col.h = Math.max(0, col.h - GAP_Y); maxH = Math.max(maxH, col.h); });
+  var cursorX = PAD_X;
+  cols.forEach(function(col){
+    var x = cursorX + col.w / 2;
+    cursorX += col.w + GAP_X;
+    var y = PAD_Y + (maxH - col.h) / 2;
+    col.nodes.forEach(function(n){ n.x = x; n.y = y + n.h / 2; y += n.h + GAP_Y; });
+  });
+  var contentW = Math.max(320, cursorX - GAP_X + PAD_X);
+  var contentH = Math.max(280, maxH + PAD_Y * 2);
+  svg.setAttribute("viewBox", "0 0 " + contentW + " " + contentH);
+
+  var defs = mk("defs");
+  var marker = mk("marker", { id:"viz-class-arrow", viewBox:"0 0 10 10", refX:"9", refY:"5", markerWidth:"7", markerHeight:"7", orient:"auto-start-reverse" });
+  marker.appendChild(mk("path", { d:"M 0 0 L 10 5 L 0 10 z", fill:"#94a3b8" }));
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  var world = mk("g", { id:"viz-class-world" });
+  svg.appendChild(world);
+  var gEdges = mk("g");
+  var gNodes = mk("g");
+  world.appendChild(gEdges);
+  world.appendChild(gNodes);
+
+  var view = { x:0, y:0, z:1 };
+  function applyView(){
+    world.setAttribute("transform", "translate(" + view.x + "," + view.y + ") scale(" + view.z + ")");
+  }
+  applyView();
+
+  var edgeEls = [];
+  (VIZ_CLASS_EDGES || []).forEach(function(e, i){
+    var a = nodeByName[e[0]], b = nodeByName[e[1]];
+    if(!a || !b) return;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    var off = Math.min(26, len * 0.07) * (i % 2 ? 1 : -1);
+    var cx = mx - dy / len * off, cy = my + dx / len * off;
+    var p = mk("path", {
+      class:"cls-edge",
+      d:"M" + a.x + "," + a.y + " Q" + cx + "," + cy + " " + b.x + "," + b.y,
+      "data-from":e[0], "data-to":e[1], "marker-end":"url(#viz-class-arrow)"
+    });
+    gEdges.appendChild(p);
+    edgeEls.push({ from:e[0], to:e[1], el:p });
+  });
+
+  var selectedName = null;
+  function clearHighlight(){
+    edgeEls.forEach(function(er){ er.el.classList.remove("hl"); });
+    Array.prototype.forEach.call(gNodes.children, function(gr){ gr.style.opacity = ""; });
+  }
+  function highlight(name){
+    edgeEls.forEach(function(er){
+      if(er.from === name || er.to === name) er.el.classList.add("hl");
+      else er.el.classList.remove("hl");
+    });
+    Array.prototype.forEach.call(gNodes.children, function(gr){
+      var nm = gr.getAttribute("data-name");
+      if(!nm) return;
+      var linked = (nm === name);
+      if(!linked){
+        for(var i = 0; i < edgeEls.length; i++){
+          var er = edgeEls[i];
+          if((er.from === name && er.to === nm) || (er.to === name && er.from === nm)){ linked = true; break; }
+        }
+      }
+      gr.style.opacity = linked ? "" : ".28";
+    });
+  }
+
+  function showClass(name){
+    var c = byName[name];
+    if(!c) return;
+    var meta = VIZ_CLASS_PALETTE[c.kind] || VIZ_CLASS_PALETTE.other;
+    var out = outAdj[name].slice().sort(function(a,b){ return b.w - a.w || a.name.localeCompare(b.name); });
+    var inc = inAdj[name].slice().sort(function(a,b){ return b.w - a.w || a.name.localeCompare(b.name); });
+    var outRefs = 0, inRefs = 0;
+    out.forEach(function(x){ outRefs += x.w; });
+    inc.forEach(function(x){ inRefs += x.w; });
+    var html = '<div class="card"><h3>' + vizClassEsc(c.name)
+      + ' <span class="tag" style="background:' + meta.stroke + '">' + vizClassEsc(meta.label) + '</span></h3>'
+      + '<p>' + vizClassEsc(c.pkg) + '</p>'
+      + '<div class="list">'
+      + '<div>Всего взаимосвязей: <b>' + (out.length + inc.length) + '</b></div>'
+      + '<div>Исходящих зависимостей: <b>' + out.length + '</b> класс(ов) / ссылок: <b>' + outRefs + '</b></div>'
+      + '<div>Входящих вызовов/ссылок: <b>' + inc.length + '</b> класс(ов) / ссылок: <b>' + inRefs + '</b></div>'
+      + '</div></div>';
+    if(out.length){
+      html += '<div class="card"><h3>Исходящие вызовы / зависимости</h3><div class="list">'
+        + out.map(function(x){ return '<div><b>' + vizClassEsc(x.name) + '</b> — ' + x.w + '</div>'; }).join("")
+        + '</div></div>';
+    }
+    if(inc.length){
+      html += '<div class="card"><h3>Входящие вызовы / ссылки</h3><div class="list">'
+        + inc.map(function(x){ return '<div><b>' + vizClassEsc(x.name) + '</b> — ' + x.w + '</div>'; }).join("")
+        + '</div></div>';
+    }
+    card.innerHTML = html;
+  }
+
+  var note = mk("text", { x:PAD_X, y:22, "font-size":"12", "font-weight":"700", fill:"#475569" });
+  note.textContent = "Классы Backend · " + nodes.length + " · связей " + (VIZ_CLASS_EDGES || []).length + " · размер фигуры ∝ количеству связей";
+  gNodes.appendChild(note);
+
+  nodes.forEach(function(n){
+    var meta = VIZ_CLASS_PALETTE[n.kind] || VIZ_CLASS_PALETTE.other;
+    var grp = mk("g", { class:"cls-node", "data-name":n.name });
+    grp.style.cursor = "pointer";
+    grp.appendChild(mk("rect", {
+      x:n.x - n.w / 2, y:n.y - n.h / 2, width:n.w, height:n.h, rx:8, ry:8,
+      fill:meta.fill, stroke:meta.stroke, "stroke-width":"1.4"
+    }));
+    var startY = n.y - (n.lines.length - 1) * 6 + 3.5;
+    n.lines.forEach(function(line, i){
+      var t = mk("text", { x:n.x, y:startY + i * 12, "text-anchor":"middle", class:"cls-lbl" });
+      t.textContent = line;
+      grp.appendChild(t);
+    });
+    var cnt = mk("text", { x:n.x + n.w / 2 - 6, y:n.y - n.h / 2 + 11, "text-anchor":"end", class:"cls-count" });
+    cnt.textContent = n.deg;
+    grp.appendChild(cnt);
+
+    grp.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      selectedName = n.name;
+      showClass(n.name);
+      highlight(n.name);
+    });
+    grp.addEventListener("mouseenter", function(){
+      if(!selectedName) highlight(n.name);
+    });
+    grp.addEventListener("mouseleave", function(){
+      if(!selectedName) clearHighlight();
+    });
+    gNodes.appendChild(grp);
+  });
+
+  function toViewBox(ev){
+    var pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  var panDrag = null;
+  function onSvgDown(ev){
+    if(ev.button !== 0) return;
+    if(ev.target && ev.target.closest && ev.target.closest(".cls-node")) return;
+    var p = toViewBox(ev);
+    panDrag = { sx:p.x, sy:p.y, tx:view.x, ty:view.y };
+    svg.style.cursor = "grabbing";
+  }
+  function onWinMove(ev){
+    if(!panDrag) return;
+    var p = toViewBox(ev);
+    view.x = panDrag.tx + (p.x - panDrag.sx);
+    view.y = panDrag.ty + (p.y - panDrag.sy);
+    applyView();
+  }
+  function onWinUp(){ panDrag = null; svg.style.cursor = ""; }
+  function onWheel(ev){
+    ev.preventDefault();
+    var p = toViewBox(ev);
+    var factor = ev.deltaY < 0 ? 1.1 : 0.9;
+    var nz = Math.min(3, Math.max(0.4, view.z * factor));
+    view.x = p.x - (p.x - view.x) * (nz / view.z);
+    view.y = p.y - (p.y - view.y) * (nz / view.z);
+    view.z = nz;
+    applyView();
+  }
+  svg.addEventListener("mousedown", onSvgDown);
+  svg.addEventListener("click", function(ev){
+    if(ev.target && ev.target.closest && ev.target.closest(".cls-node")) return;
+    selectedName = null;
+    clearHighlight();
+  });
+  svg.addEventListener("wheel", onWheel, { passive:false });
+  window.addEventListener("mousemove", onWinMove);
+  window.addEventListener("mouseup", onWinUp);
+
+  var hdr = document.getElementById("viz-class-chips");
+  if(hdr){
+    hdr.innerHTML = VIZ_CLASS_ORDER.filter(function(k){ return groups[k] && groups[k].length; }).map(function(k){
+      var meta = VIZ_CLASS_PALETTE[k];
+      return '<span class="chip" style="border-color:' + meta.stroke + '"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:' + meta.stroke + ';margin-right:6px"></span>' + meta.label + ' · ' + groups[k].length + '</span>';
+    }).join("");
+  }
+  if(card) card.innerHTML = '<div class="empty">Кликните по классу — покажем количество вызовов и взаимосвязей.</div>';
+}
+
+(function initClassLayer(){
+  var close = document.getElementById("viz-class-close");
+  if(close) close.addEventListener("click", closeClassLayer);
+  document.addEventListener("keydown", function(ev){
+    if(ev.key === "Escape"){
+      var ov = document.getElementById("viz-class-layer");
+      if(ov && !ov.hidden) closeClassLayer();
+    }
+  });
+})();
+
+drawArchi();
+drawArchiViz();
+</script>
+</body>
+</html>
