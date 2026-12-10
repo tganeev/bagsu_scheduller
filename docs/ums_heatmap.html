@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UMS HeatMap — Тепловая карта автоматизации: Составление расписания</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0d0f12;
+            --panel: #14171c;
+            --panel-2: #1a1e26;
+            --border: #2a303a;
+            --text: #e8edf2;
+            --muted: #8a96a6;
+            --accent: #d4a34a;
+            --low: #e85d5d;
+            --basic: #f0a84e;
+            --medium: #f5d742;
+            --high: #7cc47f;
+            --max: #2a7de1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* ===== БОКОВАЯ ПАНЕЛЬ ===== */
+        .sidebar {
+            width: 300px;
+            background-color: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            flex-shrink: 0;
+        }
+        .logo {
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo i { color: var(--accent); font-size: 1.5rem; }
+        .logo-text { display: flex; flex-direction: column; line-height: 1.1; }
+        .logo-text b { font-size: 1.15rem; letter-spacing: 1.5px; color: #fff; }
+        .logo-text span { font-size: 0.62rem; letter-spacing: 2.4px; color: var(--accent); text-transform: uppercase; }
+        .sidebar-content { flex: 1; overflow-y: auto; padding: 8px 0 16px; }
+        .sidebar-content::-webkit-scrollbar { width: 4px; }
+        .sidebar-content::-webkit-scrollbar-thumb { background: #3a414d; border-radius: 4px; }
+
+        .search-box { padding: 12px 20px 8px; position: relative; }
+        .search-box input {
+            width: 100%;
+            background-color: #1e222a;
+            border: 1px solid #2f3540;
+            border-radius: 8px;
+            padding: 10px 12px 10px 38px;
+            color: var(--text);
+            font-size: 0.85rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .search-box input:focus { border-color: var(--accent); }
+        .search-box input::placeholder { color: #6c7888; }
+        .search-box i { position: absolute; left: 32px; top: 24px; color: #6c7888; font-size: 0.9rem; }
+
+        .nav-section { margin-bottom: 6px; }
+        .nav-header {
+            padding: 12px 24px 6px;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #6c7888;
+            font-weight: 700;
+        }
+
+        .process-summary {
+            margin: 2px 20px 10px;
+            padding: 12px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #1e222a, #171b21);
+            border: 1px solid #2a303a;
+        }
+        .process-summary .ps-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+        .process-summary .ps-value { font-size: 1.7rem; font-weight: 800; color: #fff; line-height: 1.2; }
+        .process-summary .ps-value small { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+        .process-summary .ps-bar { height: 6px; border-radius: 4px; background: #2a303a; margin-top: 8px; overflow: hidden; }
+        .process-summary .ps-bar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--basic), var(--high)); }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 24px;
+            color: #c1ccd9;
+            font-size: 0.84rem;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-left: 3px solid transparent;
+            gap: 10px;
+        }
+        .nav-item:hover { background-color: #1e222a; }
+        .nav-item.active { background-color: #222831; border-left-color: var(--accent); color: #fff; }
+        .nav-item i { width: 16px; font-size: 0.82rem; color: #8a96a6; text-align: center; }
+        .nav-item .status-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; flex-shrink: 0; }
+
+        .status-dot.low { background: var(--low); }
+        .status-dot.basic { background: var(--basic); }
+        .status-dot.medium { background: var(--medium); }
+        .status-dot.high { background: var(--high); }
+        .status-dot.max { background: var(--max); }
+        .status-dot.none { background: #3a414d; }
+
+        .dept-toggle {
+            display: flex; align-items: center; gap: 10px;
+            padding: 7px 24px; font-size: 0.82rem; color: #c1ccd9; cursor: pointer;
+        }
+        .dept-toggle:hover { background: #1e222a; }
+        .dept-toggle input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+        .dept-toggle i { width: 16px; text-align: center; color: #8a96a6; font-size: 0.8rem; }
+
+        .level-filter {
+            display: flex; align-items: center; gap: 10px;
+            padding: 7px 24px; font-size: 0.82rem; color: #c1ccd9; cursor: pointer;
+            border-left: 3px solid transparent;
+        }
+        .level-filter:hover { background: #1e222a; }
+        .level-filter.active { background: #222831; border-left-color: var(--accent); color: #fff; }
+        .level-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+        .level-filter .count { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
+
+        /* ===== ОСНОВНАЯ ОБЛАСТЬ ===== */
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+        .topbar {
+            min-height: 56px;
+            background-color: var(--panel);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 8px 24px;
+            gap: 24px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .topbar-title { font-size: 1rem; font-weight: 600; color: #fff; }
+        .topbar-title span { color: var(--accent); }
+        .topbar-checkbox {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 0.8rem; color: #a0adbb; cursor: pointer;
+        }
+        .topbar-checkbox input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+        .topbar-btn {
+            margin-left: auto;
+            background: #1e222a;
+            border: 1px solid #2f3540;
+            color: #c1ccd9;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.15s;
+        }
+        .topbar-btn:hover { background: #2a303a; color: #fff; }
+
+        /* ===== KPI ===== */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(140px, 1fr));
+            gap: 12px;
+            padding: 14px 16px 0;
+            flex-shrink: 0;
+        }
+        .kpi-card {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .kpi-icon {
+            width: 34px; height: 34px; border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            background: #222831; color: var(--accent); font-size: 0.95rem; flex-shrink: 0;
+        }
+        .kpi-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+        .kpi-text b { font-size: 1.25rem; color: #fff; font-weight: 800; }
+        .kpi-text span { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* ===== КОНТЕЙНЕР ТЕПЛОВОЙ КАРТЫ ===== */
+        .heatmap-container {
+            flex: 1;
+            overflow: auto;
+            padding: 16px;
+            display: flex;
+            gap: 20px;
+            position: relative;
+        }
+        .heatmap-container::-webkit-scrollbar { width: 8px; height: 8px; }
+        .heatmap-container::-webkit-scrollbar-thumb { background: #2f3540; border-radius: 4px; }
+        .heatmap-container::-webkit-scrollbar-track { background: var(--bg); }
+
+        .heatmap-wrapper { display: flex; flex-direction: column; width: 100%; }
+
+        .col-headers {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .col-header {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 8px;
+            text-align: center;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #c1ccd9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            line-height: 1.2;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        .col-header i { font-size: 1.05rem; color: var(--accent); margin-bottom: 2px; }
+        .col-header .ch-sub { font-size: 0.6rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .4px; }
+        .col-header.corner { background: transparent; border: none; position: static; }
+
+        .heatmap-grid {
+            display: grid;
+            gap: 6px;
+            grid-auto-rows: minmax(112px, auto);
+        }
+
+        .row-header {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            color: var(--text);
+            font-weight: 600;
+            font-size: 0.78rem;
+            line-height: 1.2;
+            cursor: pointer;
+        }
+        .row-header:hover { border-color: #3a414d; }
+        .row-header i { color: var(--accent); font-size: 0.95rem; margin-bottom: 2px; }
+        .row-header .row-sub { font-size: 0.62rem; color: var(--muted); font-weight: 400; text-transform: uppercase; letter-spacing: 0.5px; }
+        .row-header .row-avg { font-size: 0.64rem; color: #a0adbb; margin-top: 2px; }
+
+        .heat-cell {
+            border-radius: 6px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.06);
+            overflow: hidden;
+            min-height: 112px;
+        }
+        .heat-cell:hover {
+            border-color: #ffffffaa;
+            z-index: 10;
+            box-shadow: 0 0 0 2px #ffffff40, 0 8px 16px rgba(0,0,0,0.6);
+            transform: scale(1.03);
+        }
+        .heat-cell.selected {
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 3px #ffffff60, 0 8px 20px rgba(0,0,0,0.8);
+            z-index: 15;
+            transform: scale(1.03);
+        }
+        .heat-cell.hl { outline: 2px solid #ffffff55; outline-offset: -2px; }
+        .heat-cell.is-dim { opacity: 0.16; filter: grayscale(0.6); }
+        .heat-cell.is-hidden { opacity: 0.06; pointer-events: none; }
+
+        .heat-cell .cell-title { font-weight: 700; font-size: 0.76rem; line-height: 1.2; word-break: break-word; }
+        .heat-cell .cell-value { font-size: 1.35rem; font-weight: 800; line-height: 1; margin: 4px 0; }
+        .heat-cell .cell-value.no-data { font-size: 0.9rem; font-weight: 700; }
+        .heat-cell .cell-sub { font-size: 0.62rem; opacity: 0.9; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+        .heat-cell .cell-badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.58rem;
+            font-weight: 700;
+            background: rgba(0,0,0,0.2);
+            margin-top: 4px;
+            align-self: flex-start;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .bg-low { background-color: var(--low); color: #1a0e0e; }
+        .bg-basic { background-color: var(--basic); color: #221a0e; }
+        .bg-medium { background-color: var(--medium); color: #1f1c0e; }
+        .bg-high { background-color: var(--high); color: #0e1a0e; }
+        .bg-max { background-color: var(--max); color: #fff; }
+        .bg-none { background-color: var(--panel-2); border: 1px dashed #3a414d; color: #8a96a6; cursor: default; }
+        .bg-none:hover { transform: none; box-shadow: none; border-color: #4a525f; }
+
+        /* ===== ВСПЛЫВАЮЩАЯ КАРТОЧКА ===== */
+        .popup-card {
+            position: fixed;
+            background-color: var(--panel-2);
+            border: 1px solid #2f3540;
+            border-radius: 12px;
+            padding: 18px;
+            width: 350px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+            z-index: 1000;
+            display: none;
+            color: var(--text);
+            font-size: 0.85rem;
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+            transform: translateY(6px);
+        }
+        .popup-card.visible { display: block; opacity: 1; transform: translateY(0); }
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+            gap: 10px;
+        }
+        .popup-header h4 { font-size: 0.95rem; font-weight: 700; color: #fff; line-height: 1.3; }
+        .popup-header .popup-sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.4px; }
+        .popup-close {
+            background: none; border: none; color: #6c7888; cursor: pointer;
+            font-size: 1rem; padding: 2px 6px; border-radius: 4px; transition: all 0.15s; flex-shrink: 0;
+        }
+        .popup-close:hover { color: #fff; background: #2a303a; }
+
+        .popup-row {
+            display: flex; justify-content: space-between; padding: 5px 0;
+            border-bottom: 1px solid #23272f; gap: 10px;
+        }
+        .popup-row .label { color: var(--muted); font-size: 0.75rem; flex-shrink: 0; }
+        .popup-row .value { color: var(--text); font-weight: 600; font-size: 0.8rem; text-align: right; }
+        .popup-desc { margin-top: 12px; font-size: 0.8rem; color: #c1ccd9; line-height: 1.5; }
+        .popup-note {
+            margin-top: 12px; padding: 10px; border-radius: 8px;
+            background: #222831; border: 1px dashed #3a414d;
+            font-size: 0.78rem; color: var(--muted); line-height: 1.45;
+        }
+
+        .popup-actions { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+        .popup-action {
+            display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+            border-radius: 8px; background: #222831; color: #c1ccd9;
+            font-size: 0.78rem; cursor: pointer; transition: background 0.15s;
+            border: none; text-align: left; width: 100%;
+        }
+        .popup-action:hover { background: #2f3540; color: #fff; }
+        .popup-action i { width: 16px; color: var(--accent); font-size: 0.8rem; }
+
+        /* ===== ЛЕГЕНДА ===== */
+        .legend-bar {
+            position: fixed;
+            bottom: 18px;
+            left: 320px;
+            display: flex;
+            gap: 14px;
+            background: #14171ccc;
+            backdrop-filter: blur(8px);
+            padding: 8px 18px;
+            border-radius: 30px;
+            border: 1px solid var(--border);
+            z-index: 20;
+            font-size: 0.7rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .legend-bar span { display: flex; align-items: center; gap: 6px; color: #a0adbb; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+        .legend-bar span:hover { color: #fff; }
+        .legend-bar span.active { background: #2a303a; color: #fff; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            background: #222831;
+            border: 1px solid #3a414d;
+            border-left: 3px solid var(--accent);
+            color: #e8edf2;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            box-shadow: 0 14px 30px rgba(0,0,0,.6);
+            z-index: 1100;
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+            max-width: 340px;
+        }
+        .toast.visible { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 1100px) {
+            .kpi-strip { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+            .legend-bar { left: 20px; right: 20px; bottom: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== БОКОВАЯ ПАНЕЛЬ ===== -->
+    <aside class="sidebar">
+        <div class="logo">
+            <i class="fas fa-layer-group"></i>
+            <div class="logo-text">
+                <b>UMS</b>
+                <span>HeatMap</span>
+            </div>
+        </div>
+        <div class="sidebar-content">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Поиск по этапу или подразделению...">
+            </div>
+
+            <div class="nav-section">
+                <div class="nav-header">Процесс</div>
+                <div class="process-summary">
+                    <div class="ps-label">Средний уровень автоматизации</div>
+                    <div class="ps-value" id="summaryValue">— <small>%</small></div>
+                    <div class="ps-bar"><span id="summaryBar" style="width:0%"></span></div>
+                </div>
+                <div id="stageNav"></div>
+            </div>
+
+            <div class="nav-section">
+                <div class="nav-header">Подразделения</div>
+                <div id="deptToggles"></div>
+            </div>
+
+            <div class="nav-section">
+                <div class="nav-header">Уровни автоматизации</div>
+                <div id="levelFilters"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ===== ОСНОВНАЯ ОБЛАСТЬ ===== -->
+    <main class="main">
+        <div class="topbar">
+            <div class="topbar-left">
+                <div class="topbar-title">Составление расписания / <span>Тепловая карта автоматизации</span></div>
+                <label class="topbar-checkbox">
+                    <input type="checkbox" id="hideNoData"> Скрыть «Нет данных»
+                </label>
+            </div>
+            <button class="topbar-btn" id="resetBtn">
+                <i class="fas fa-sync-alt"></i> Сбросить фильтры
+            </button>
+        </div>
+
+        <div class="kpi-strip" id="kpiStrip"></div>
+
+        <div class="heatmap-container" id="heatmapContainer">
+            <div class="heatmap-wrapper" id="heatmapWrapper">
+                <div class="col-headers" id="colHeaders"></div>
+                <div class="heatmap-grid" id="heatmapGrid"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Легенда -->
+    <div class="legend-bar" id="legendBar">
+        <span data-level-key="low"><span class="legend-dot" style="background:#e85d5d;"></span> Низкий (0–20%)</span>
+        <span data-level-key="basic"><span class="legend-dot" style="background:#f0a84e;"></span> Базовый (21–40%)</span>
+        <span data-level-key="medium"><span class="legend-dot" style="background:#f5d742;"></span> Средний (41–60%)</span>
+        <span data-level-key="high"><span class="legend-dot" style="background:#7cc47f;"></span> Высокий (61–80%)</span>
+        <span data-level-key="max"><span class="legend-dot" style="background:#2a7de1;"></span> Максимальный (81–100%)</span>
+        <span data-level-key="none"><span class="legend-dot" style="background:#3a414d;border:1px dashed #6c7888;"></span> Нет данных</span>
+    </div>
+
+    <!-- ===== ВСПЛЫВАЮЩАЯ КАРТОЧКА ===== -->
+    <div class="popup-card" id="popupCard">
+        <div class="popup-header">
+            <div>
+                <h4 id="popupTitle">Этап процесса</h4>
+                <div class="popup-sub" id="popupSub">Подразделение</div>
+            </div>
+            <button class="popup-close" id="popupClose"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="popupBody"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ==== ДАННЫЕ ====
+            // Подразделения / роли (столбцы)
+            const departments = [
+                { key: 'academic', name: 'Учебный отдел',        icon: 'fa-calendar-alt',  sub: 'Academic office' },
+                { key: 'deans',    name: 'Деканаты',             icon: 'fa-building',      sub: 'Deans' },
+                { key: 'chairs',   name: 'Кафедры',              icon: 'fa-chalkboard',    sub: 'Chairs' },
+                { key: 'teachers', name: 'Преподаватели',        icon: 'fa-user-tie',      sub: 'Teachers' },
+                { key: 'it',       name: 'Администратор ИС / IT', icon: 'fa-server',        sub: 'IT / Admin' },
+                { key: 'students', name: 'Студенты',             icon: 'fa-user-graduate', sub: 'Students' },
+                { key: 'hr',       name: 'Отдел кадров',         icon: 'fa-users',         sub: 'HR' },
+                { key: 'finance',  name: 'Бухгалтерия',          icon: 'fa-coins',         sub: 'Finance' }
+            ];
+
+            // Этапы процесса (строки). null = подразделение не участвует.
+            const stages = [
+                { key: 'collect',    name: 'Сбор учебных планов и нагрузок',  sub: 'Data collection',        icon: 'fa-file-import' },
+                { key: 'distribute', name: 'Распределение учебной нагрузки',  sub: 'Workload distribution',   icon: 'fa-share-alt' },
+                { key: 'assign',     name: 'Формирование учебных поручений',  sub: 'Teaching assignments',    icon: 'fa-file-signature' },
+                { key: 'slots',      name: 'Планирование слотов и аудиторий', sub: 'Slots & rooms',           icon: 'fa-door-open' },
+                { key: 'conflicts',  name: 'Проверка конфликтов',             sub: 'Conflict detection',      icon: 'fa-triangle-exclamation' },
+                { key: 'generate',   name: 'Генерация и оптимизация',         sub: 'Generation & optimization', icon: 'fa-wand-magic-sparkles' },
+                { key: 'approve',    name: 'Согласование и утверждение',      sub: 'Approval',                icon: 'fa-check-double' },
+                { key: 'publish',    name: 'Публикация и уведомления',        sub: 'Publishing & notifications', icon: 'fa-bullhorn' },
+                { key: 'changes',    name: 'Корректировки и переносы',        sub: 'Changes & rescheduling',  icon: 'fa-rotate' },
+                { key: 'reports',    name: 'Отчётность и аналитика',          sub: 'Reporting & analytics',   icon: 'fa-chart-pie' }
+            ];
+
+            const matrix = {
+                collect:    { academic: 90, deans: 70, chairs: 65, teachers: 45, it: 75, students: null, hr: null, finance: null },
+                distribute: { academic: 85, deans: 65, chairs: 70, teachers: 55, it: 50, students: null, hr: 35,  finance: null },
+                assign:     { academic: 80, deans: 60, chairs: 65, teachers: 45, it: 40, students: null, hr: 30,  finance: null },
+                slots:      { academic: 85, deans: 55, chairs: 45, teachers: 30, it: 70, students: null, hr: null, finance: null },
+                conflicts:  { academic: 90, deans: 50, chairs: 40, teachers: 25, it: 88, students: null, hr: null, finance: null },
+                generate:   { academic: 95, deans: 45, chairs: 35, teachers: 20, it: 92, students: null, hr: null, finance: null },
+                approve:    { academic: 78, deans: 82, chairs: 62, teachers: 38, it: 45, students: null, hr: null, finance: null },
+                publish:    { academic: 80, deans: 65, chairs: 55, teachers: 72, it: 85, students: 90, hr: null, finance: null },
+                changes:    { academic: 75, deans: 68, chairs: 58, teachers: 52, it: 62, students: 45, hr: null, finance: null },
+                reports:    { academic: 85, deans: 72, chairs: 52, teachers: 42, it: 80, students: null, hr: 60,  finance: 55 }
+            };
+
+            // Детальные описания (для ключевых пересечений)
+            const details = {
+                collect_academic: 'Учебные планы и нагрузка импортируются из Excel/PLX, дедуплицируются и сохраняются в системе. Ручной ввод — только для исключений.',
+                collect_deans: 'Деканаты подтверждают состав групп и учебные планы через личный кабинет; часть корректировок вносится вручную.',
+                collect_chairs: 'Кафедры предоставляют распределение дисциплин и пожелания по преподавателям; данные частично собираются в Excel.',
+                collect_teachers: 'Преподаватели видят свою нагрузку и подают пожелания через кабинет, но не управляют учебными планами.',
+                collect_it: 'Администратор ИС настраивает импорт учебных планов, права доступа и интеграции с внешними источниками.',
+                distribute_academic: 'Методист распределяет нагрузку по кафедрам с автоматической проверкой объёмов и учебных планов.',
+                distribute_chairs: 'Кафедры распределяют дисциплины между преподавателями; назначения фиксируются в системе.',
+                distribute_teachers: 'Преподаватели подтверждают согласие с назначенной нагрузкой и отмечают доступность.',
+                distribute_hr: 'Отдел кадров предоставляет данные о ставках и трудовых договорах, которые используются при распределении нагрузки.',
+                assign_academic: 'Учебные поручения формируются автоматически на основе распределённой нагрузки.',
+                assign_chairs: 'Заведующие кафедрами утверждают поручения и при необходимости переназначают преподавателей.',
+                slots_academic: 'Учебный отдел задаёт доступные слоты, форматы занятий и ограничения по аудиториям.',
+                slots_it: 'Администратор ИС настраивает справочники слотов, аудиторий и форматов занятий.',
+                conflicts_academic: 'Система автоматически проверяет пересечения по преподавателям, группам и аудиториям.',
+                conflicts_it: 'Алгоритм проверки конфликтов и правила валидации поддерживаются администратором ИС.',
+                generate_academic: 'Генератор строит расписание с оптимизацией и автоматической проверкой конфликтов.',
+                generate_it: 'Администратор ИС запускает генерацию, настраивает параметры и анализирует результат.',
+                approve_deans: 'Деканаты согласовывают итоговое расписание через модуль утверждения.',
+                approve_chairs: 'Кафедры проверяют корректность назначений преподавателей перед утверждением.',
+                publish_academic: 'Опубликованное расписание становится доступно всем ролям с учётом прав доступа.',
+                publish_teachers: 'Преподаватели получают уведомления и видят изменения в своём расписании.',
+                publish_students: 'Студенты видят публичное расписание по группе, курсу, уровню и факультету без авторизации.',
+                publish_it: 'Публичный портал и сервис уведомлений поддерживаются администратором ИС.',
+                changes_academic: 'Изменения и переносы занятий оформляются через систему с проверкой конфликтов.',
+                changes_teachers: 'Преподаватели запрашивают переносы, которые подтверждаются учебным отделом.',
+                changes_students: 'Студенты видят обновления расписания и уведомления об изменениях.',
+                reports_academic: 'Сводные отчёты по расписанию и нагрузке формируются автоматически.',
+                reports_deans: 'Деканаты получают отчёты по своим группам и кафедрам.',
+                reports_it: 'Дашборды и BI-отчёты поддерживаются администратором ИС.',
+                reports_hr: 'Отдел кадров использует данные о нагрузке для отчётности по трудовым договорам.',
+                reports_finance: 'Бухгалтерия использует выгрузки по нагрузке для расчёта оплаты труда.'
+            };
+
+            const levels = [
+                { key: 'low',    name: 'Низкий',        range: '0–20%',   color: '#e85d5d' },
+                { key: 'basic',  name: 'Базовый',       range: '21–40%',  color: '#f0a84e' },
+                { key: 'medium', name: 'Средний',       range: '41–60%',  color: '#f5d742' },
+                { key: 'high',   name: 'Высокий',       range: '61–80%',  color: '#7cc47f' },
+                { key: 'max',    name: 'Максимальный',  range: '81–100%', color: '#2a7de1' },
+                { key: 'none',   name: 'Нет данных',    range: '—',       color: '#3a414d' }
+            ];
+
+            // ==== СОСТОЯНИЕ ====
+            const state = {
+                visibleDepts: new Set(departments.map(d => d.key)),
+                level: null,
+                query: '',
+                hideNoData: false
+            };
+
+            // ==== УТИЛИТЫ ====
+            function levelOf(value) {
+                if (value === null || value === undefined) return 'none';
+                if (value <= 20) return 'low';
+                if (value <= 40) return 'basic';
+                if (value <= 60) return 'medium';
+                if (value <= 80) return 'high';
+                return 'max';
+            }
+            function levelName(key) {
+                const l = levels.find(x => x.key === key);
+                return l ? l.name : 'Нет данных';
+            }
+            function levelColor(key) {
+                const l = levels.find(x => x.key === key);
+                return l ? l.color : '#3a414d';
+            }
+            function bgClass(key) {
+                return key === 'none' ? 'bg-none' : 'bg-' + key;
+            }
+            function badgeClass(key) {
+                return key === 'none' ? 'crit' : key;
+            }
+            function detailFor(stage, dept, value) {
+                if (value === null) {
+                    return 'Подразделение «' + dept.name + '» не участвует в этапе «' + stage.name + '» процесса составления расписания.';
+                }
+                const key = stage.key + '_' + dept.key;
+                return details[key] || ('«' + dept.name + '» участвует в этапе «' + stage.name + '» с уровнем автоматизации ' + value + '%.');
+            }
+            function stageAverage(stage) {
+                const row = matrix[stage.key];
+                let sum = 0, n = 0;
+                departments.forEach(d => {
+                    const v = row[d.key];
+                    if (v !== null && v !== undefined) { sum += v; n++; }
+                });
+                return n ? Math.round(sum / n) : null;
+            }
+
+            // ==== DOM ====
+            const colHeaders = document.getElementById('colHeaders');
+            const heatmapGrid = document.getElementById('heatmapGrid');
+            const heatmapWrapper = document.getElementById('heatmapWrapper');
+            const stageNavEl = document.getElementById('stageNav');
+            const deptTogglesEl = document.getElementById('deptToggles');
+            const levelFiltersEl = document.getElementById('levelFilters');
+            const kpiStrip = document.getElementById('kpiStrip');
+            const popup = document.getElementById('popupCard');
+            const popupTitle = document.getElementById('popupTitle');
+            const popupSub = document.getElementById('popupSub');
+            const popupBody = document.getElementById('popupBody');
+            const popupClose = document.getElementById('popupClose');
+            const searchInput = document.getElementById('searchInput');
+            const hideNoDataEl = document.getElementById('hideNoData');
+            const resetBtn = document.getElementById('resetBtn');
+            const summaryValue = document.getElementById('summaryValue');
+            const summaryBar = document.getElementById('summaryBar');
+            const toastEl = document.getElementById('toast');
+
+            let cellEls = [];
+            let toastTimer = null;
+
+            function toast(message) {
+                toastEl.textContent = message;
+                toastEl.classList.add('visible');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2600);
+            }
+
+            // ==== САЙДБАР: ЭТАПЫ ПРОЦЕССА ====
+            function renderStageNav() {
+                stageNavEl.innerHTML = '';
+                stages.forEach(stage => {
+                    const avg = stageAverage(stage);
+                    const key = avg === null ? 'none' : levelOf(avg);
+                    const item = document.createElement('div');
+                    item.className = 'nav-item';
+                    item.dataset.stageKey = stage.key;
+                    item.innerHTML = '<i class="fas ' + stage.icon + '"></i>'
+                        + '<span>' + stage.name + '</span>'
+                        + '<span class="status-dot ' + key + '" title="Средний уровень: ' + (avg === null ? 'Нет данных' : avg + '%') + '"></span>';
+                    item.addEventListener('click', () => {
+                        const target = document.querySelector('.heat-cell[data-stage="' + stage.key + '"]');
+                        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                        item.classList.add('active');
+                        highlightStage(stage.key);
+                    });
+                    stageNavEl.appendChild(item);
+                });
+            }
+
+            // ==== САЙДБАР: ПОДРАЗДЕЛЕНИЯ ====
+            function renderDeptToggles() {
+                deptTogglesEl.innerHTML = '';
+                departments.forEach(d => {
+                    const label = document.createElement('label');
+                    label.className = 'dept-toggle';
+                    label.innerHTML = '<input type="checkbox" ' + (state.visibleDepts.has(d.key) ? 'checked' : '') + '>'
+                        + '<i class="fas ' + d.icon + '"></i><span>' + d.name + '</span>';
+                    label.querySelector('input').addEventListener('change', function() {
+                        if (this.checked) state.visibleDepts.add(d.key);
+                        else state.visibleDepts.delete(d.key);
+                        renderGrid();
+                        updateKpis();
+                    });
+                    deptTogglesEl.appendChild(label);
+                });
+            }
+
+            // ==== САЙДБАР: УРОВНИ ====
+            function renderLevelFilters() {
+                levelFiltersEl.innerHTML = '';
+                levels.forEach(l => {
+                    const item = document.createElement('div');
+                    item.className = 'level-filter';
+                    item.dataset.levelKey = l.key;
+                    item.innerHTML = '<span class="level-swatch" style="background:' + l.color + (l.key === 'none' ? ';border:1px dashed #6c7888' : '') + '"></span>'
+                        + '<span>' + l.name + ' (' + l.range + ')</span>'
+                        + '<span class="count" data-count="' + l.key + '">0</span>';
+                    item.addEventListener('click', () => setLevel(l.key));
+                    levelFiltersEl.appendChild(item);
+                });
+            }
+
+            function setLevel(key) {
+                state.level = (state.level === key) ? null : key;
+                document.querySelectorAll('[data-level-key]').forEach(el => {
+                    el.classList.toggle('active', el.dataset.levelKey === state.level);
+                });
+                applyFilters();
+            }
+
+            // ==== ОТРИСОВКА СЕТКИ ====
+            function renderGrid() {
+                const depts = departments.filter(d => state.visibleDepts.has(d.key));
+                const cols = '230px repeat(' + Math.max(depts.length, 1) + ', minmax(118px, 1fr))';
+                colHeaders.style.gridTemplateColumns = cols;
+                heatmapGrid.style.gridTemplateColumns = cols;
+                heatmapWrapper.style.minWidth = (230 + Math.max(depts.length, 1) * 132) + 'px';
+
+                colHeaders.innerHTML = '';
+                const corner = document.createElement('div');
+                corner.className = 'col-header corner';
+                colHeaders.appendChild(corner);
+
+                depts.forEach(d => {
+                    const h = document.createElement('div');
+                    h.className = 'col-header';
+                    h.innerHTML = '<i class="fas ' + d.icon + '"></i><span>' + d.name + '</span><span class="ch-sub">' + d.sub + '</span>';
+                    colHeaders.appendChild(h);
+                });
+
+                heatmapGrid.innerHTML = '';
+                cellEls = [];
+
+                stages.forEach(stage => {
+                    const rh = document.createElement('div');
+                    rh.className = 'row-header';
+                    rh.dataset.stageKey = stage.key;
+                    const avg = stageAverage(stage);
+                    rh.innerHTML = '<i class="fas ' + stage.icon + '"></i>'
+                        + '<span>' + stage.name + '</span>'
+                        + '<div class="row-sub">' + stage.sub + '</div>'
+                        + '<div class="row-avg">Средний уровень: ' + (avg === null ? 'Нет данных' : avg + '%') + '</div>';
+                    rh.addEventListener('mouseenter', () => highlightStage(stage.key));
+                    rh.addEventListener('mouseleave', clearHighlight);
+                    heatmapGrid.appendChild(rh);
+
+                    depts.forEach(dept => {
+                        const value = matrix[stage.key][dept.key];
+                        const key = levelOf(value);
+                        const cell = document.createElement('div');
+                        cell.className = 'heat-cell ' + bgClass(key);
+                        cell.dataset.stage = stage.key;
+                        cell.dataset.dept = dept.key;
+                        cell.dataset.level = key;
+                        cell.dataset.value = value === null ? '' : value;
+                        cell.dataset.procName = stage.name;
+                        cell.dataset.deptName = dept.name;
+                        cell.dataset.search = (stage.name + ' ' + stage.sub + ' ' + dept.name + ' ' + dept.sub + ' ' + levelName(key)).toLowerCase();
+
+                        if (value === null) {
+                            cell.innerHTML = '<div>'
+                                + '<div class="cell-title">' + stage.name + '</div>'
+                                + '<div class="cell-value no-data">Нет данных</div>'
+                                + '</div><div>'
+                                + '<div class="cell-sub">' + dept.name + '</div>'
+                                + '<span class="cell-badge">Не участвует</span>'
+                                + '</div>';
+                        } else {
+                            cell.innerHTML = '<div>'
+                                + '<div class="cell-title">' + stage.name + '</div>'
+                                + '<div class="cell-value">' + value + '%</div>'
+                                + '</div><div>'
+                                + '<div class="cell-sub">' + dept.name + '</div>'
+                                + '<span class="cell-badge">' + levelName(key) + '</span>'
+                                + '</div>';
+                        }
+
+                        cell.addEventListener('mouseenter', () => highlightCell(cell));
+                        cell.addEventListener('mouseleave', clearHighlight);
+                        cell.addEventListener('click', function(e) {
+                            e.stopPropagation();
+                            document.querySelectorAll('.heat-cell').forEach(c => c.classList.remove('selected'));
+                            this.classList.add('selected');
+                            showPopup(stage, dept, value, this);
+                        });
+                        heatmapGrid.appendChild(cell);
+                        cellEls.push(cell);
+                    });
+                });
+
+                applyFilters();
+            }
+
+            // ==== ПОДСВЕТКА ====
+            function highlightCell(cell) {
+                const st = cell.dataset.stage, dp = cell.dataset.dept;
+                cellEls.forEach(c => {
+                    c.classList.toggle('hl', c.dataset.stage === st || c.dataset.dept === dp);
+                });
+            }
+            function highlightStage(stageKey) {
+                cellEls.forEach(c => c.classList.toggle('hl', c.dataset.stage === stageKey));
+            }
+            function clearHighlight() {
+                cellEls.forEach(c => c.classList.remove('hl'));
+            }
+
+            // ==== ФИЛЬТРЫ ====
+            function applyFilters() {
+                const q = state.query;
+                cellEls.forEach(cell => {
+                    const matchLevel = !state.level || cell.dataset.level === state.level;
+                    const matchSearch = !q || cell.dataset.search.indexOf(q) !== -1;
+                    const noData = cell.dataset.value === '';
+                    const hidden = state.hideNoData && noData;
+                    cell.classList.toggle('is-dim', !(matchLevel && matchSearch));
+                    cell.classList.toggle('is-hidden', hidden);
+                });
+                updateSidebarCounts();
+            }
+
+            // ==== СЧЁТЧИКИ УРОВНЕЙ ====
+            function visibleDeptKeys() {
+                return departments.filter(d => state.visibleDepts.has(d.key)).map(d => d.key);
+            }
+            function updateSidebarCounts() {
+                const keys = visibleDeptKeys();
+                const counts = { low: 0, basic: 0, medium: 0, high: 0, max: 0, none: 0 };
+                stages.forEach(stage => {
+                    keys.forEach(k => {
+                        const v = matrix[stage.key][k];
+                        counts[levelOf(v)]++;
+                    });
+                });
+                Object.keys(counts).forEach(k => {
+                    const el = levelFiltersEl.querySelector('[data-count="' + k + '"]');
+                    if (el) el.textContent = counts[k];
+                });
+                return counts;
+            }
+
+            // ==== KPI ====
+            function updateKpis() {
+                const keys = visibleDeptKeys();
+                let sum = 0, participants = 0, total = 0, noData = 0, bottlenecks = 0;
+                stages.forEach(stage => {
+                    keys.forEach(k => {
+                        const v = matrix[stage.key][k];
+                        total++;
+                        if (v === null) { noData++; return; }
+                        participants++;
+                        sum += v;
+                        if (v <= 40) bottlenecks++;
+                    });
+                });
+                const avg = participants ? Math.round(sum / participants) : 0;
+
+                summaryValue.innerHTML = avg + ' <small>%</small>';
+                summaryBar.style.width = avg + '%';
+
+                const kpis = [
+                    { icon: 'fa-gauge-high', value: avg + '%', label: 'Средний уровень автоматизации' },
+                    { icon: 'fa-people-group', value: participants + ' / ' + total, label: 'Участвующих ячеек' },
+                    { icon: 'fa-circle-question', value: noData, label: 'Нет данных (не участвуют)' },
+                    { icon: 'fa-triangle-exclamation', value: bottlenecks, label: 'Узких мест (≤ 40%)' }
+                ];
+                kpiStrip.innerHTML = kpis.map(k =>
+                    '<div class="kpi-card"><div class="kpi-icon"><i class="fas ' + k.icon + '"></i></div>'
+                    + '<div class="kpi-text"><b>' + k.value + '</b><span>' + k.label + '</span></div></div>'
+                ).join('');
+            }
+
+            // ==== ПОПАП ====
+            function showPopup(stage, dept, value, element) {
+                const key = levelOf(value);
+                const isNoData = value === null;
+                popupTitle.textContent = stage.name;
+                popupSub.textContent = dept.name;
+
+                let html = ''
+                    + '<div class="popup-row"><span class="label">Уровень</span>'
+                    + '<span class="value" style="color:' + levelColor(key) + '">' + (isNoData ? 'Нет данных' : value + '%') + '</span></div>'
+                    + '<div class="popup-row"><span class="label">Статус</span>'
+                    + '<span class="value">' + (isNoData ? 'Не участвует' : levelName(key)) + '</span></div>'
+                    + '<div class="popup-row"><span class="label">Этап</span><span class="value">' + stage.name + '</span></div>'
+                    + '<div class="popup-row"><span class="label">Подразделение</span><span class="value">' + dept.name + '</span></div>'
+                    + '<p class="popup-desc">' + detailFor(stage, dept, value) + '</p>';
+
+                if (isNoData) {
+                    html += '<div class="popup-note"><i class="fas fa-circle-info"></i> Подразделение не участвует в этом этапе процесса, поэтому данные об автоматизации отсутствуют.</div>';
+                } else {
+                    html += '<div class="popup-actions">'
+                        + '<button class="popup-action" data-action="diagnostics"><i class="fas fa-chart-line"></i> Диагностика этапа</button>'
+                        + '<button class="popup-action" data-action="history"><i class="fas fa-history"></i> История изменений</button>'
+                        + '<button class="popup-action" data-action="report"><i class="fas fa-file-alt"></i> Сформировать отчёт</button>'
+                        + '<button class="popup-action" data-action="recommend"><i class="fas fa-arrow-up"></i> Рекомендации по улучшению</button>'
+                        + '</div>';
+                }
+
+                popupBody.innerHTML = html;
+
+                popupBody.querySelectorAll('.popup-action').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const action = btn.dataset.action;
+                        const map = {
+                            diagnostics: 'Диагностика этапа',
+                            history: 'История изменений',
+                            report: 'Формирование отчёта',
+                            recommend: 'Рекомендации по улучшению'
+                        };
+                        toast(map[action] + ': «' + stage.name + '» · ' + dept.name + ' (' + value + '%)');
+                    });
+                });
+
+                const rect = element.getBoundingClientRect();
+                const width = 360;
+                let left = rect.right + 12;
+                let top = rect.top;
+                if (left + width > window.innerWidth) left = rect.left - width - 12;
+                if (left < 10) left = 10;
+                if (top + 420 > window.innerHeight) top = window.innerHeight - 440;
+                if (top < 10) top = 10;
+                popup.style.left = left + 'px';
+                popup.style.top = top + 'px';
+                popup.classList.add('visible');
+            }
+
+            function closePopup() {
+                popup.classList.remove('visible');
+                document.querySelectorAll('.heat-cell').forEach(c => c.classList.remove('selected'));
+            }
+
+            // ==== СОБЫТИЯ ====
+            popupClose.addEventListener('click', closePopup);
+            document.addEventListener('click', function(e) {
+                if (!popup.contains(e.target) && !e.target.closest('.heat-cell')) {
+                    closePopup();
+                }
+            });
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') closePopup();
+            });
+
+            searchInput.addEventListener('input', function(e) {
+                state.query = e.target.value.toLowerCase().trim();
+                applyFilters();
+            });
+
+            hideNoDataEl.addEventListener('change', function() {
+                state.hideNoData = this.checked;
+                applyFilters();
+            });
+
+            resetBtn.addEventListener('click', function() {
+                state.level = null;
+                state.query = '';
+                state.hideNoData = false;
+                state.visibleDepts = new Set(departments.map(d => d.key));
+                searchInput.value = '';
+                hideNoDataEl.checked = false;
+                document.querySelectorAll('[data-level-key]').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                clearHighlight();
+                closePopup();
+                renderDeptToggles();
+                renderGrid();
+                updateKpis();
+                toast('Фильтры сброшены');
+            });
+
+            // Клик по легенде = фильтр по уровню
+            document.querySelectorAll('#legendBar [data-level-key]').forEach(el => {
+                el.addEventListener('click', () => setLevel(el.dataset.levelKey));
+            });
+
+            // ==== ИНИЦИАЛИЗАЦИЯ ====
+            renderStageNav();
+            renderDeptToggles();
+            renderLevelFilters();
+            renderGrid();
+            updateKpis();
+        })();
+    </script>
+</body>
+</html>
