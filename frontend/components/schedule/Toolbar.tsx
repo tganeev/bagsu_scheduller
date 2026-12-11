@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Group } from "@/types/schedule";
+import type { Group, ScheduleVersion } from "@/types/schedule";
 import { clearAuthSession } from "@/lib/authStorage";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
+import MultiSelectDropdown from "@/components/ui/MultiSelectDropdown";
 
 export type ScheduleViewMode = "group" | "faculty" | "flow";
 
@@ -14,22 +15,27 @@ interface Props {
   onGroupChange: (groupId: string) => void;
   viewMode: ScheduleViewMode;
   onViewModeChange: (mode: ScheduleViewMode) => void;
-  level: string;
-  onLevelChange: (level: string) => void;
-  studyForm: string;
-  onStudyFormChange: (form: string) => void;
-  faculty: string;
+  levels: string[];
+  onLevelsChange: (levels: string[]) => void;
+  studyForms: string[];
+  onStudyFormsChange: (forms: string[]) => void;
   faculties: string[];
-  onFacultyChange: (faculty: string) => void;
+  selectedFaculties: string[];
+  onFacultiesChange: (faculties: string[]) => void;
   courses: number[];
-  course: number;
-  onCourseChange: (course: number) => void;
+  selectedCourses: number[];
+  onCoursesChange: (courses: number[]) => void;
   weekStart: string;
   onWeekChange: (weekStart: string) => void;
+  versions: ScheduleVersion[];
+  versionId: string;
+  onVersionChange: (versionId: string) => void;
   onAdd: () => void;
   onPublish: () => void;
   onClear: () => void;
+  onDownloadPdf: () => void;
   publishing: boolean;
+  downloadingPdf: boolean;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
 }
@@ -40,28 +46,43 @@ const MODES: { value: ScheduleViewMode; label: string }[] = [
   { value: "flow", label: "Вид потока" },
 ];
 
+const LEVEL_OPTIONS = [
+  { value: "BACHELOR", label: "Бакалавриат" },
+  { value: "MASTER", label: "Магистратура" },
+];
+const FORM_OPTIONS = [
+  { value: "Очная", label: "Очная" },
+  { value: "Заочная", label: "Заочная" },
+  { value: "Очно-заочная", label: "Очно-заочная" },
+];
+
 export default function Toolbar({
   groups,
   groupId,
   onGroupChange,
   viewMode,
   onViewModeChange,
-  level,
-  onLevelChange,
-  studyForm,
-  onStudyFormChange,
-  faculty,
+  levels,
+  onLevelsChange,
+  studyForms,
+  onStudyFormsChange,
   faculties,
-  onFacultyChange,
+  selectedFaculties,
+  onFacultiesChange,
   courses,
-  course,
-  onCourseChange,
+  selectedCourses,
+  onCoursesChange,
   weekStart,
   onWeekChange,
+  versions,
+  versionId,
+  onVersionChange,
   onAdd,
   onPublish,
   onClear,
+  onDownloadPdf,
   publishing,
+  downloadingPdf,
   sidebarOpen,
   onToggleSidebar,
 }: Props) {
@@ -72,9 +93,14 @@ export default function Toolbar({
     router.push("/login");
   };
 
-  const publishDisabled =
-    publishing ||
-    (viewMode === "group" ? !groupId : viewMode === "faculty" ? !faculty : !course);
+  const hasTarget =
+    viewMode === "group"
+      ? Boolean(groupId)
+      : viewMode === "faculty"
+        ? selectedFaculties.length > 0
+        : selectedCourses.length > 0;
+  const publishDisabled = publishing || (versions.length > 0 ? !versionId : !hasTarget);
+  const pdfDisabled = downloadingPdf || !hasTarget;
   const noGroups = groups.length === 0;
 
   return (
@@ -100,31 +126,39 @@ export default function Toolbar({
         </div>
 
         <label className="flex items-center gap-2 text-sm text-gray-600">
-          Уровень
+          Версия
           <select
-            value={level}
-            onChange={(event) => onLevelChange(event.target.value)}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+            value={versionId}
+            onChange={(event) => onVersionChange(event.target.value)}
+            disabled={versions.length === 0}
+            className="max-w-[240px] rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
           >
-            <option value="">Все</option>
-            <option value="BACHELOR">Бакалавриат</option>
-            <option value="MASTER">Магистратура</option>
+            {versions.length === 0 ? <option value="">Нет версий</option> : null}
+            {versions.map((version) => (
+              <option key={version.id} value={version.id}>
+                {version.name} · {version.status === "PUBLISHED" ? "опубликована" : "черновик"}
+              </option>
+            ))}
           </select>
         </label>
 
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          Форма
-          <select
-            value={studyForm}
-            onChange={(event) => onStudyFormChange(event.target.value)}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
-          >
-            <option value="">Все</option>
-            <option value="Очная">Очная</option>
-            <option value="Заочная">Заочная</option>
-            <option value="Очно-заочная">Очно-заочная</option>
-          </select>
-        </label>
+        <MultiSelectDropdown
+          label="Уровень"
+          options={LEVEL_OPTIONS}
+          selected={levels}
+          onChange={onLevelsChange}
+          placeholder="Все уровни"
+          className="min-w-[220px]"
+        />
+
+        <MultiSelectDropdown
+          label="Форма"
+          options={FORM_OPTIONS}
+          selected={studyForms}
+          onChange={onStudyFormsChange}
+          placeholder="Все формы"
+          className="min-w-[220px]"
+        />
 
         {viewMode === "group" ? (
           <label className="flex items-center gap-2 text-sm text-gray-600">
@@ -143,41 +177,25 @@ export default function Toolbar({
               ))}
             </select>
           </label>
-        ) : viewMode === "faculty" ? (
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            Факультет
-            <select
-              value={faculty}
-              onChange={(event) => onFacultyChange(event.target.value)}
-              disabled={faculties.length === 0}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
-            >
-              {faculties.length === 0 ? <option value="">Нет факультетов</option> : null}
-              {faculties.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            Поток
-            <select
-              value={course}
-              onChange={(event) => onCourseChange(Number(event.target.value))}
-              disabled={courses.length === 0}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500 disabled:bg-gray-100"
-            >
-              {courses.length === 0 ? <option value={0}>Нет курсов</option> : null}
-              {courses.map((item) => (
-                <option key={item} value={item}>
-                  {item} курс
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        ) : null}
+
+        <MultiSelectDropdown
+          label="Факультеты"
+          options={faculties.map((item) => ({ value: item, label: item }))}
+          selected={selectedFaculties}
+          onChange={onFacultiesChange}
+          placeholder="Все факультеты"
+          className="min-w-[280px]"
+        />
+
+        <MultiSelectDropdown
+          label="Курсы"
+          options={courses.map((item) => ({ value: String(item), label: `${item} курс` }))}
+          selected={selectedCourses.map(String)}
+          onChange={(values) => onCoursesChange(values.map(Number).filter((n) => Number.isFinite(n)))}
+          placeholder="Все курсы"
+          className="min-w-[180px]"
+        />
 
         <div className="flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 p-1">
           <button
@@ -249,11 +267,19 @@ export default function Toolbar({
           </button>
           <button
             type="button"
+            onClick={onDownloadPdf}
+            disabled={pdfDisabled}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {downloadingPdf ? "PDF…" : "Скачать PDF"}
+          </button>
+          <button
+            type="button"
             onClick={onPublish}
             disabled={publishDisabled}
             className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
           >
-            {publishing ? "Публикация…" : "Опубликовать"}
+            {publishing ? "Публикация…" : versions.length > 0 ? "Опубликовать версию" : "Опубликовать"}
           </button>
           <button
             type="button"

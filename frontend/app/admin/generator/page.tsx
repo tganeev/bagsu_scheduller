@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchApi, scheduleApi } from "@/lib/api";
-import { formatWeekRange, shiftWeek } from "@/lib/date";
+import { shiftWeek } from "@/lib/date";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
 
 interface GeneratorResult {
@@ -13,13 +13,19 @@ interface GeneratorResult {
   unplacedCount: number;
   unplaced: string[];
   message: string;
+  versionId?: string | null;
+  versionName?: string | null;
 }
 
 export default function GeneratorPage() {
   const currentWeek = useCurrentWeek();
-  const [weekOverride, setWeekOverride] = useState<string | null>(null);
-  const weekStart = weekOverride ?? currentWeek;
-  const [faculty, setFaculty] = useState("");
+  const queryClient = useQueryClient();
+  const [startDate, setStartDate] = useState(currentWeek);
+  const [endDate, setEndDate] = useState(shiftWeek(currentWeek, 5));
+  const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
+  const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
+  const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
+  const [selectedStudyForms, setSelectedStudyForms] = useState<string[]>([]);
   const [avoidTeacherConflicts, setAvoidTeacherConflicts] = useState(true);
   const [avoidRoomConflicts, setAvoidRoomConflicts] = useState(true);
   const [avoidGroupConflicts, setAvoidGroupConflicts] = useState(true);
@@ -27,27 +33,56 @@ export default function GeneratorPage() {
   const [result, setResult] = useState<GeneratorResult | null>(null);
 
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
+  const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+
   const faculties = useMemo(
-    () => Array.from(new Set((groupsQuery.data ?? []).map((g) => g.faculty))).sort((a, b) => a.localeCompare(b, "ru")),
-    [groupsQuery.data]
+    () => Array.from(new Set(groups.map((g) => g.faculty))).filter(Boolean).sort((a, b) => a.localeCompare(b, "ru")),
+    [groups]
   );
-  const activeFaculty = faculty || faculties[0] || "";
+
+  const courses = useMemo(() => {
+    const relevant = groups.filter((group) => selectedFaculties.length === 0 || selectedFaculties.includes(group.faculty));
+    return Array.from(new Set(relevant.map((group) => group.course)))
+      .filter((value): value is number => typeof value === "number" && value > 0)
+      .sort((a, b) => a - b);
+  }, [selectedFaculties, groups]);
+
+  const periodValid = Boolean(startDate && endDate && endDate >= startDate);
+
+  const shiftPeriod = (weeks: number) => {
+    const days = weeks * 7;
+    setStartDate(shiftWeek(startDate, days));
+    setEndDate(shiftWeek(endDate, days));
+  };
 
   const generateMutation = useMutation({
     mutationFn: () =>
       fetchApi<GeneratorResult>("/admin/generator/run", {
         method: "POST",
         body: JSON.stringify({
-          faculty: activeFaculty,
-          weekStart,
+          faculties: selectedFaculties,
+          courses: selectedCourses,
+          levels: selectedLevels,
+          studyForms: selectedStudyForms,
+          startDate,
+          endDate,
           avoidTeacherConflicts,
           avoidRoomConflicts,
           avoidGroupConflicts,
           respectRoomTypes,
         }),
       }),
-    onSuccess: (data) => setResult(data),
+    onSuccess: (data) => {
+      setResult(data);
+      queryClient.invalidateQueries({ queryKey: ["schedule-versions"] });
+      queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      queryClient.invalidateQueries({ queryKey: ["schedule-master"] });
+    },
   });
+
+  const builderHref = result?.versionId
+    ? `/admin/schedule-builder?versionId=${result.versionId}`
+    : "/admin/schedule-builder";
 
   return (
     <div className="p-4 md:p-6">
@@ -55,7 +90,7 @@ export default function GeneratorPage() {
         <div className="rounded-lg border border-gray-300 bg-white p-5 shadow-sm">
           <h1 className="text-2xl font-bold text-gray-900">✨ Генератор расписания</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Rule-based генерация черновика расписания на неделю для выбранного потока/факультета.
+            Rule-based генерация черновика расписания за выбранный период. Создаётся новая версия расписания.
           </p>
         </div>
 
@@ -63,25 +98,83 @@ export default function GeneratorPage() {
           <div className="rounded-lg border border-gray-300 bg-white p-5 shadow-sm">
             <h2 className="text-base font-semibold text-gray-900">Параметры</h2>
             <div className="mt-4 space-y-4">
-              <label className="block text-sm text-gray-700">
-                Период / неделя
-                <div className="mt-2 flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 p-1">
-                  <button type="button" onClick={() => setWeekOverride(shiftWeek(weekStart, -7))} className="rounded px-2 py-1 text-sm hover:bg-white">←</button>
-                  <span className="min-w-[170px] px-2 text-center text-sm font-medium text-gray-800">{formatWeekRange(weekStart)}</span>
-                  <button type="button" onClick={() => setWeekOverride(shiftWeek(weekStart, 7))} className="rounded px-2 py-1 text-sm hover:bg-white">→</button>
+              <div className="rounded-md border border-gray-300 bg-gray-50 p-3">
+                <div className="text-sm font-medium text-gray-700">Период генерации</div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs text-gray-600">
+                    Начало
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(event) => setStartDate(event.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-600">
+                    Окончание
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(event) => setEndDate(event.target.value)}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-blue-500"
+                    />
+                  </label>
                 </div>
-              </label>
+                <div className="mt-2 flex items-center gap-1">
+                  <button type="button" onClick={() => shiftPeriod(-1)} className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100">← Предыдущая неделя</button>
+                  <button type="button" onClick={() => shiftPeriod(1)} className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100">Следующая неделя →</button>
+                </div>
+                {!periodValid ? (
+                  <div className="mt-2 text-xs text-red-600">Дата окончания не может быть раньше даты начала.</div>
+                ) : null}
+              </div>
 
-              <label className="block text-sm text-gray-700">
-                Поток / факультет
-                <select
-                  value={activeFaculty}
-                  onChange={(e) => setFaculty(e.target.value)}
-                  className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                >
-                  {faculties.map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
-              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="block text-sm text-gray-700 sm:col-span-2">
+                  <div className="mb-2">Факультеты</div>
+                  <div className="max-h-40 space-y-1 overflow-auto rounded-md border border-gray-300 p-2">
+                    {faculties.map((item) => (
+                      <label key={item} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selectedFaculties.includes(item)} onChange={() => setSelectedFaculties((v) => v.includes(item) ? v.filter((x) => x !== item) : [...v, item])} />
+                        <span>{item}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="block text-sm text-gray-700">
+                  <div className="mb-2">Курсы</div>
+                  <div className="max-h-36 space-y-1 overflow-auto rounded-md border border-gray-300 p-2">
+                    {courses.map((item) => (
+                      <label key={item} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selectedCourses.includes(item)} onChange={() => setSelectedCourses((v) => v.includes(item) ? v.filter((x) => x !== item) : [...v, item])} />
+                        <span>{item} курс</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="block text-sm text-gray-700">
+                  <div className="mb-2">Уровень</div>
+                  <div className="space-y-1 rounded-md border border-gray-300 p-2">
+                    {[["BACHELOR","Бакалавриат"],["MASTER","Магистратура"]].map(([value,label]) => (
+                      <label key={value} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selectedLevels.includes(value)} onChange={() => setSelectedLevels((v) => v.includes(value) ? v.filter((x) => x !== value) : [...v, value])} />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="block text-sm text-gray-700 sm:col-span-2">
+                  <div className="mb-2">Форма обучения</div>
+                  <div className="space-y-1 rounded-md border border-gray-300 p-2">
+                    {["Очная","Заочная","Очно-заочная"].map((value) => (
+                      <label key={value} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selectedStudyForms.includes(value)} onChange={() => setSelectedStudyForms((v) => v.includes(value) ? v.filter((x) => x !== value) : [...v, value])} />
+                        <span>{value}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
               <div className="space-y-2 text-sm text-gray-700">
                 {[
@@ -100,7 +193,7 @@ export default function GeneratorPage() {
               <button
                 type="button"
                 onClick={() => generateMutation.mutate()}
-                disabled={generateMutation.isPending || !activeFaculty}
+                disabled={generateMutation.isPending || !periodValid}
                 className="w-full rounded-md bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 {generateMutation.isPending ? "Генерация…" : "Сгенерировать расписание"}
@@ -131,6 +224,11 @@ export default function GeneratorPage() {
                   <div className="rounded-md bg-blue-50 p-3"><div className="text-xs text-blue-700">Конфликты</div><div className="text-2xl font-bold text-blue-800">{result.conflictsCount}</div></div>
                   <div className="rounded-md bg-amber-50 p-3"><div className="text-xs text-amber-700">Не размещено</div><div className="text-2xl font-bold text-amber-800">{result.unplacedCount}</div></div>
                 </div>
+                {result.versionName ? (
+                  <div className="rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800">
+                    Создана версия: <span className="font-semibold">{result.versionName}</span>. Это черновик — проверьте и опубликуйте его в конструкторе.
+                  </div>
+                ) : null}
                 <div className="text-sm text-gray-700">{result.message}</div>
                 {result.unplaced.length > 0 ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
@@ -141,8 +239,8 @@ export default function GeneratorPage() {
                   </div>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  <Link href="/admin/schedule-builder" className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
-                    Перейти в Конструктор
+                  <Link href={builderHref} className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
+                    Открыть версию в конструкторе
                   </Link>
                   <button type="button" onClick={() => setResult(null)} className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
                     Отменить

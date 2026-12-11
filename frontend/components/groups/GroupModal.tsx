@@ -31,6 +31,11 @@ interface GroupModalProps {
 const INPUT_CLASS =
   "w-full rounded-md border border-[#e5e7eb] bg-white px-3 py-2 text-sm outline-none focus:border-[#3b82f6]";
 
+const FACULTIES = [
+  "Факультет государственного и муниципального управления и экономики",
+  "Юридический факультет",
+];
+
 function planLabel(plan: CurriculumPlanSummary): string {
   const code = plan.directionCode ? `${plan.directionCode} · ` : "";
   const year = plan.year ? ` (${plan.year})` : "";
@@ -64,6 +69,11 @@ export default function GroupModal({
       curriculumPlanId: values.curriculumPlanId || null,
     });
   });
+
+  const facultyOptions =
+    group?.faculty && !FACULTIES.includes(group.faculty)
+      ? [...FACULTIES, group.faculty]
+      : FACULTIES;
 
   return (
     <div
@@ -109,11 +119,14 @@ export default function GroupModal({
 
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-[#374151]">Факультет</span>
-            <input
-              {...form.register("faculty")}
-              className={INPUT_CLASS}
-              placeholder="Факультет государственного управления"
-            />
+            <select {...form.register("faculty")} className={INPUT_CLASS}>
+              <option value="">Выберите факультет</option>
+              {facultyOptions.map((faculty) => (
+                <option key={faculty} value={faculty}>
+                  {faculty}
+                </option>
+              ))}
+            </select>
             {form.formState.errors.faculty ? (
               <span className="mt-1 block text-xs text-red-600">
                 {form.formState.errors.faculty.message}

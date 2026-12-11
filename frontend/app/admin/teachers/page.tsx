@@ -40,6 +40,7 @@ export default function TeachersPage() {
         create: adminApi.createTeacher,
         update: adminApi.updateTeacher,
         remove: adminApi.deleteTeacher,
+        removeBulk: adminApi.bulkDeleteTeachers,
       }}
       toPayload={(values) => ({
         lastName: String(values.lastName ?? ""),

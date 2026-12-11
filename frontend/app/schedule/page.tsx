@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { scheduleApi } from "@/lib/api";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { downloadBlob, scheduleApi } from "@/lib/api";
 import { formatWeekRange, shiftWeek } from "@/lib/date";
 import { useAuthUser } from "@/lib/authStorage";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
@@ -199,6 +199,19 @@ function SchedulePageInner() {
     enabled: queryEnabled,
   });
 
+  const pdfMutation = useMutation({
+    mutationFn: async () => {
+      const blob = await scheduleApi.downloadPdf({
+        groupId: viewMode === "group" ? activeGroupId : undefined,
+        faculty: viewMode === "faculty" || viewMode === "flow" ? activeFaculty : undefined,
+        course: viewMode === "flow" ? activeCourse : undefined,
+        weekStart,
+        status: "PUBLISHED",
+      });
+      downloadBlob(blob, `schedule-${weekStart}.pdf`);
+    },
+  });
+
   const loadingSettings = !hasAnyFilterParam && publicSettingsQuery.isLoading;
   const noGroups = !groupsQuery.isLoading && groups.length === 0;
   const noSelection = !groupsQuery.isLoading && groups.length > 0 && (
@@ -319,6 +332,15 @@ function SchedulePageInner() {
             </div>
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => pdfMutation.mutate()}
+                disabled={!queryEnabled || pdfMutation.isPending}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {pdfMutation.isPending ? "PDF…" : "Скачать PDF"}
+              </button>
+
               {user?.role === "ADMIN" ? (
                 <Link
                   href="/admin/schedule-builder"
@@ -337,6 +359,12 @@ function SchedulePageInner() {
             </div>
           </div>
         </div>
+
+        {pdfMutation.isError ? (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            Не удалось скачать PDF: {pdfMutation.error instanceof Error ? pdfMutation.error.message : "ошибка"}
+          </div>
+        ) : null}
 
         {loadingSettings || groupsQuery.isLoading || (queryEnabled && scheduleQuery.isPending) ? (
           <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">

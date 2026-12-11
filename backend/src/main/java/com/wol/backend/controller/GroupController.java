@@ -33,11 +33,34 @@ public class GroupController {
 
     @GetMapping
     public List<Group> getAll(@RequestParam(required = false) String level,
-                              @RequestParam(required = false) String form) {
+                              @RequestParam(required = false) List<String> levels,
+                              @RequestParam(required = false) String form,
+                              @RequestParam(required = false) List<String> forms) {
+        List<String> levelFilter = normalize(levels, level);
+        List<String> formFilter = normalize(forms, form);
         return groupRepository.findAll().stream()
-                .filter(group -> level == null || level.isBlank() || level.equalsIgnoreCase(group.getEducationLevel()))
-                .filter(group -> form == null || form.isBlank() || form.equalsIgnoreCase(group.getStudyForm()))
+                .filter(group -> levelFilter.isEmpty() || levelFilter.stream().anyMatch(v -> v.equalsIgnoreCase(group.getEducationLevel())))
+                .filter(group -> formFilter.isEmpty() || formFilter.stream().anyMatch(v -> v.equalsIgnoreCase(group.getStudyForm())))
                 .toList();
+    }
+
+    private List<String> normalize(List<String> values, String single) {
+        List<String> result = new java.util.ArrayList<>();
+        if (values != null) {
+            for (String value : values) {
+                if (value != null && !value.isBlank()) {
+                    for (String part : value.split(",")) {
+                        if (!part.isBlank()) result.add(part.trim());
+                    }
+                }
+            }
+        }
+        if (result.isEmpty() && single != null && !single.isBlank()) {
+            for (String part : single.split(",")) {
+                if (!part.isBlank()) result.add(part.trim());
+            }
+        }
+        return result;
     }
 
     @GetMapping("/{id}")

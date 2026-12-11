@@ -3,11 +3,14 @@ package com.wol.backend.service;
 import com.wol.backend.dto.GeneratorRequest;
 import com.wol.backend.dto.GeneratorResult;
 import com.wol.backend.entity.CurriculumEntry;
+import com.wol.backend.entity.CurriculumPlan;
+import com.wol.backend.entity.CurriculumPlanItem;
 import com.wol.backend.entity.Group;
 import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.Room;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.ScheduleStatus;
+import com.wol.backend.entity.ScheduleVersion;
 import com.wol.backend.entity.Subject;
 import com.wol.backend.entity.Teacher;
 import com.wol.backend.entity.TimeSlot;
@@ -15,18 +18,25 @@ import com.wol.backend.repository.CurriculumRepository;
 import com.wol.backend.repository.GroupRepository;
 import com.wol.backend.repository.RoomRepository;
 import com.wol.backend.repository.ScheduleEntryRepository;
+import com.wol.backend.repository.ScheduleVersionRepository;
+import com.wol.backend.repository.SubjectRepository;
 import com.wol.backend.repository.TeacherRepository;
+import com.wol.backend.repository.TeacherSubjectRepository;
 import com.wol.backend.repository.TimeSlotRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -38,54 +48,70 @@ public class ScheduleGeneratorService {
 
     private record Placement(LocalDate day, TimeSlot slot, Teacher teacher, Room room) {}
 
+    private static final DateTimeFormatter VERSION_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
     private final GroupRepository groupRepository;
     private final CurriculumRepository curriculumRepository;
     private final TeacherRepository teacherRepository;
     private final RoomRepository roomRepository;
     private final TimeSlotRepository timeSlotRepository;
+    private final SubjectRepository subjectRepository;
     private final ScheduleEntryRepository scheduleEntryRepository;
+    private final ScheduleVersionRepository scheduleVersionRepository;
     private final ReferenceScheduleService referenceScheduleService;
+    private final TeacherSubjectRepository teacherSubjectRepository;
 
     public ScheduleGeneratorService(GroupRepository groupRepository,
                                     CurriculumRepository curriculumRepository,
                                     TeacherRepository teacherRepository,
                                     RoomRepository roomRepository,
                                     TimeSlotRepository timeSlotRepository,
+                                    SubjectRepository subjectRepository,
                                     ScheduleEntryRepository scheduleEntryRepository,
-                                    ReferenceScheduleService referenceScheduleService) {
+                                    ScheduleVersionRepository scheduleVersionRepository,
+                                    ReferenceScheduleService referenceScheduleService,
+                                    TeacherSubjectRepository teacherSubjectRepository) {
         this.groupRepository = groupRepository;
         this.curriculumRepository = curriculumRepository;
         this.teacherRepository = teacherRepository;
         this.roomRepository = roomRepository;
         this.timeSlotRepository = timeSlotRepository;
+        this.subjectRepository = subjectRepository;
         this.scheduleEntryRepository = scheduleEntryRepository;
+        this.scheduleVersionRepository = scheduleVersionRepository;
         this.referenceScheduleService = referenceScheduleService;
+        this.teacherSubjectRepository = teacherSubjectRepository;
     }
 
     @Transactional
     public GeneratorResult generate(GeneratorRequest request) {
         String faculty = request.faculty() == null ? "" : request.faculty().trim();
+        List<String> faculties = normalizeFilter(request.faculties(), request.faculty());
         String groupFilter = request.group() == null ? "" : request.group().trim();
-        LocalDate weekStart = (request.weekStart() == null ? LocalDate.now() : request.weekStart())
-                .with(DayOfWeek.MONDAY);
-        LocalDate weekEnd = request.endDate() != null ? request.endDate() : weekStart.plusDays(6);
+        String studyForm = request.studyForm() == null ? "" : request.studyForm().trim();
+        List<String> studyForms = normalizeFilter(request.studyForms(), request.studyForm());
+        List<String> levels = normalizeFilter(request.levels(), request.level());
+        Integer course = request.course();
+        List<Integer> courses = normalizeCourses(request.courses(), request.course());
+        LocalDate startDate = request.startDate() != null
+                ? request.startDate()
+                : (request.weekStart() == null ? LocalDate.now() : request.weekStart()).with(DayOfWeek.MONDAY);
+        LocalDate endDate = request.endDate() != null ? request.endDate() : startDate.plusDays(6);
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("Дата окончания не может быть раньше даты начала");
+        }
 
-        List<Group> groups = resolveGroups(faculty, groupFilter);
+        List<Group> groups = resolveGroups(faculties, groupFilter, studyForms, courses, levels);
         if (groups.isEmpty()) {
             throw new IllegalArgumentException("Не найдены группы для генерации");
         }
-        faculty = groups.get(0).getFaculty() == null ? faculty : groups.get(0).getFaculty();
 
         boolean avoidTeacher = request.avoidTeacherConflicts();
         boolean avoidRoom = request.avoidRoomConflicts();
         boolean avoidGroup = request.avoidGroupConflicts();
         boolean respectRoomTypes = request.respectRoomTypes();
 
-        scheduleEntryRepository.deleteByDateRangeStatusAndFaculty(weekStart, weekEnd, ScheduleStatus.DRAFT, faculty);
-
-        List<CurriculumEntry> curricula = curriculumRepository.findByGroupFaculty(faculty).stream()
-                .filter(c -> groupFilter.isBlank() || equalsName(c.getGroup().getName(), groupFilter))
-                .toList();
+        List<CurriculumEntry> curricula = buildCurricula(groups);
         List<Teacher> teachers = teacherRepository.findAll();
         List<Room> rooms = roomRepository.findAll();
         List<TimeSlot> slots = timeSlotRepository.findAllByOrderByPairNumberAsc();
@@ -93,7 +119,14 @@ public class ScheduleGeneratorService {
             return new GeneratorResult(0, 0, 0, List.of("Недостаточно данных для генерации"), "Недостаточно данных");
         }
 
-        List<LocalDate> days = buildDays(weekStart, weekEnd);
+        ScheduleVersion version = new ScheduleVersion();
+        version.setName("Версия " + (scheduleVersionRepository.count() + 1)
+                + " от " + LocalDateTime.now().format(VERSION_TIME));
+        version.setStatus(ScheduleStatus.DRAFT);
+        version.setIsActive(false);
+        version = scheduleVersionRepository.save(version);
+
+        List<LocalDate> days = buildDays(startDate, endDate);
         Map<String, Object> constraints = request.constraints() == null ? Map.of() : request.constraints();
         List<String> appliedConstraints = describeConstraints(constraints);
         if (referenceScheduleService.hasReferenceData()) {
@@ -143,14 +176,62 @@ public class ScheduleGeneratorService {
             }
         }
 
+        for (ScheduleEntry entry : generated) {
+            entry.setVersion(version);
+        }
         scheduleEntryRepository.saveAll(generated);
-        String message = "✅ Расписание сгенерировано. Пар: " + generated.size()
+        String message = "✅ Расписание сгенерировано в версии «" + version.getName() + "». Пар: " + generated.size()
                 + ". Жестких конфликтов: 0. Учтено пожеланий: " + appliedConstraints.size() + ".";
         if (!unplacedConstraints.isEmpty()) {
             message += " Учтено не всех пожеланий: " + unplacedConstraints.size() + ".";
         }
         return new GeneratorResult(generated.size(), 0, unplaced.size(), unplaced, message,
-                appliedConstraints, unplacedConstraints);
+                appliedConstraints, unplacedConstraints, version.getId(), version.getName());
+    }
+
+    private List<CurriculumEntry> buildCurricula(List<Group> groups) {
+        List<CurriculumEntry> result = new ArrayList<>();
+        for (Group group : groups) {
+            List<CurriculumEntry> legacy = curriculumRepository.findByGroupIdOrderBySubjectNameAsc(group.getId());
+            if (!legacy.isEmpty()) {
+                result.addAll(legacy);
+                continue;
+            }
+            CurriculumPlan plan = group.getCurriculumPlan();
+            if (plan == null || plan.getItems().isEmpty()) {
+                continue;
+            }
+            Map<String, PlanHours> hoursBySubject = new LinkedHashMap<>();
+            for (CurriculumPlanItem item : plan.getItems()) {
+                String name = item.getSubjectName() == null ? "" : item.getSubjectName().trim();
+                if (name.isEmpty()) continue;
+                PlanHours hours = hoursBySubject.computeIfAbsent(name, ignored -> new PlanHours());
+                hours.total += value(item.getTotalHours());
+                hours.lecture += value(item.getLectureHours());
+                hours.practice += value(item.getPracticeHours()) + value(item.getLabHours());
+            }
+            for (Map.Entry<String, PlanHours> entry : hoursBySubject.entrySet()) {
+                PlanHours hours = entry.getValue();
+                if (hours.total <= 0 && hours.lecture <= 0 && hours.practice <= 0) continue;
+                Subject subject = subjectRepository.findByName(entry.getKey()).orElseGet(() -> {
+                    Subject created = new Subject();
+                    created.setName(entry.getKey());
+                    return subjectRepository.save(created);
+                });
+                CurriculumEntry curriculum = new CurriculumEntry();
+                curriculum.setGroup(group);
+                curriculum.setSubject(subject);
+                curriculum.setTotalHours(hours.total);
+                curriculum.setLectureHours(hours.lecture);
+                curriculum.setPracticeHours(hours.practice);
+                result.add(curriculum);
+            }
+        }
+        return result;
+    }
+
+    private int value(Integer value) {
+        return value == null ? 0 : Math.max(0, value);
     }
 
     private List<Task> buildTasks(List<CurriculumEntry> curricula) {
@@ -173,25 +254,54 @@ public class ScheduleGeneratorService {
     }
 
     private Map<String, List<Teacher>> buildTaskTeacherMap(List<CurriculumEntry> curricula, List<Teacher> teachers) {
-        Map<String, List<Teacher>> map = new HashMap<>();
-        for (CurriculumEntry c : curricula) {
-            String subject = c.getSubject().getName().toLowerCase();
-            Set<String> referenceTeachers = referenceScheduleService.teacherKeysForGroupSubject(
-                    c.getGroup().getName(), c.getSubject().getName());
-            if (referenceTeachers.isEmpty()) {
-                referenceTeachers = referenceScheduleService.teacherKeysForSubject(c.getSubject().getName());
+        Map<UUID, List<Teacher>> bySubject = new HashMap<>();
+        List<UUID> subjectIds = curricula.stream()
+                .map(entry -> entry.getSubject() == null ? null : entry.getSubject().getId())
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!subjectIds.isEmpty()) {
+            for (var mapping : teacherSubjectRepository.findBySubjectIdIn(subjectIds)) {
+                if (mapping.getSubject() == null || mapping.getSubject().getId() == null
+                        || mapping.getTeacher() == null || mapping.getTeacher().getId() == null) {
+                    continue;
+                }
+                bySubject.computeIfAbsent(mapping.getSubject().getId(), key -> new ArrayList<>()).add(mapping.getTeacher());
             }
-            Set<String> keys = referenceTeachers;
-            List<Teacher> matched = teachers.stream()
-                    .filter(t -> keys.contains(ReferenceScheduleService.teacherKey(t)))
-                    .toList();
-            if (matched.isEmpty()) {
-                matched = teachers.stream().filter(t -> matchesTeacher(subject, t)).toList();
-            }
-            map.put(taskTeacherKey(c.getGroup().getId(), c.getSubject().getId()),
-                    matched.isEmpty() ? teachers : matched);
         }
-        return map;
+
+        Map<String, List<Teacher>> out = new HashMap<>();
+        for (CurriculumEntry c : curricula) {
+            List<Teacher> candidates = c.getSubject() == null
+                    ? List.of()
+                    : bySubject.getOrDefault(c.getSubject().getId(), List.of());
+            if (candidates.isEmpty() && c.getSubject() != null && c.getGroup() != null) {
+                Set<String> refKeys = referenceScheduleService.teacherKeysForGroupSubject(
+                        c.getGroup().getName(), c.getSubject().getName());
+                if (refKeys.isEmpty()) {
+                    refKeys = referenceScheduleService.teacherKeysForSubject(c.getSubject().getName());
+                }
+                if (!refKeys.isEmpty()) {
+                    final Set<String> keys = refKeys;
+                    candidates = teachers.stream()
+                            .filter(t -> keys.contains(ReferenceScheduleService.teacherKey(t)))
+                            .toList();
+                }
+            }
+            if (candidates.isEmpty()) {
+                String subjectName = c.getSubject() == null || c.getSubject().getName() == null
+                        ? ""
+                        : c.getSubject().getName().toLowerCase(Locale.ROOT);
+                candidates = teachers.stream()
+                        .filter(t -> matchesTeacher(subjectName, t))
+                        .toList();
+            }
+            if (candidates.isEmpty()) {
+                candidates = teachers;
+            }
+            out.put(taskTeacherKey(c.getGroup().getId(), c.getSubject().getId()), candidates);
+        }
+        return out;
     }
 
     private String taskTeacherKey(UUID groupId, UUID subjectId) {
@@ -217,18 +327,52 @@ public class ScheduleGeneratorService {
         return true;
     }
 
-    private List<Group> resolveGroups(String faculty, String groupFilter) {
-        List<Group> groups;
-        if (!groupFilter.isBlank()) {
-            groups = groupRepository.findAll().stream()
-                    .filter(g -> equalsName(g.getName(), groupFilter))
-                    .toList();
-            if (!groups.isEmpty()) return groups;
+    private List<Group> resolveGroups(List<String> faculties, String groupFilter, List<String> studyForms, List<Integer> courses, List<String> levels) {
+        return groupRepository.findAll().stream()
+                .filter(group -> faculties.isEmpty() || faculties.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getFaculty(), v)))
+                .filter(group -> studyForms.isEmpty() || studyForms.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getStudyForm(), v)))
+                .filter(group -> levels.isEmpty() || levels.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getEducationLevel(), v)))
+                .filter(group -> courses.isEmpty() || (group.getCourse() != null && courses.contains(group.getCourse())))
+                .filter(group -> groupFilter.isBlank() || "ALL".equalsIgnoreCase(groupFilter)
+                        || equalsName(group.getName(), groupFilter))
+                .sorted(Comparator.comparing(Group::getName))
+                .toList();
+    }
+
+    private List<String> normalizeFilter(List<String> values, String single) {
+        List<String> result = new ArrayList<>();
+        if (values != null) {
+            for (String value : values) {
+                if (value != null && !value.isBlank()) {
+                    for (String part : value.split(",")) {
+                        if (!part.isBlank()) result.add(part.trim());
+                    }
+                }
+            }
         }
-        if (faculty != null && !faculty.isBlank()) {
-            return groupRepository.findByFacultyOrderByNameAsc(faculty.trim());
+        if (result.isEmpty() && single != null && !single.isBlank()) {
+            for (String part : single.split(",")) {
+                if (!part.isBlank()) result.add(part.trim());
+            }
         }
-        return groupRepository.findAll();
+        return result;
+    }
+
+    private List<Integer> normalizeCourses(List<Integer> values, Integer single) {
+        List<Integer> result = new ArrayList<>();
+        if (values != null) {
+            for (Integer value : values) {
+                if (value != null) result.add(value);
+            }
+        }
+        if (result.isEmpty() && single != null) result.add(single);
+        return result;
+    }
+
+    private static final class PlanHours {
+        private int total;
+        private int lecture;
+        private int practice;
     }
 
     private List<LocalDate> buildDays(LocalDate start, LocalDate end) {

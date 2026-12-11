@@ -32,6 +32,18 @@ export type SubjectPayload = Omit<Subject, "id">;
 export type RoomPayload = Omit<Room, "id">;
 export type TimeSlotPayload = Omit<TimeSlot, "id">;
 
+export interface BulkDeleteResult {
+  deleted: number;
+  message: string;
+}
+
+async function bulkDelete(endpoint: string, ids: string[]): Promise<BulkDeleteResult> {
+  return fetchApi<BulkDeleteResult>(endpoint, {
+    method: "DELETE",
+    body: JSON.stringify(ids),
+  });
+}
+
 export const adminApi = {
   getDashboard: () => fetchApi<DashboardStats>("/admin/dashboard-stats"),
   getWorkload: () => fetchApi<WorkloadItem[]>("/admin/workload"),
@@ -123,6 +135,7 @@ export const adminApi = {
     fetchApi<Teacher>(`/teachers/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteTeacher: (id: string) =>
     fetchApi<void>(`/teachers/${id}`, { method: "DELETE" }),
+  bulkDeleteTeachers: (ids: string[]) => bulkDelete("/admin/teachers/bulk", ids),
 
   getGroupProgressList: () => fetchApi<GroupProgressSummary[]>("/admin/groups"),
   getGroupProgress: (id: string) => fetchApi<GroupProgressDetail>(`/admin/groups/${id}`),
@@ -182,6 +195,7 @@ export const adminApi = {
     fetchApi<Group>(`/groups/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteGroup: (id: string) =>
     fetchApi<void>(`/groups/${id}`, { method: "DELETE" }),
+  bulkDeleteGroups: (ids: string[]) => bulkDelete("/admin/groups/bulk", ids),
 
   getSubjects: () => fetchApi<Subject[]>("/subjects"),
   createSubject: (payload: SubjectPayload) =>
@@ -198,6 +212,7 @@ export const adminApi = {
     fetchApi<Room>(`/rooms/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteRoom: (id: string) =>
     fetchApi<void>(`/rooms/${id}`, { method: "DELETE" }),
+  bulkDeleteRooms: (ids: string[]) => bulkDelete("/admin/rooms/bulk", ids),
 
   getTimeSlots: () => fetchApi<TimeSlot[]>("/time-slots"),
   createTimeSlot: (payload: TimeSlotPayload) =>
@@ -206,4 +221,5 @@ export const adminApi = {
     fetchApi<TimeSlot>(`/time-slots/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteTimeSlot: (id: string) =>
     fetchApi<void>(`/time-slots/${id}`, { method: "DELETE" }),
+  bulkDeleteTimeSlots: (ids: string[]) => bulkDelete("/admin/time-slots/bulk", ids),
 };

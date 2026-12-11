@@ -46,6 +46,7 @@ export default function GroupsPage() {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [columns, setColumns] = useColumnSettings("group-columns", GROUP_COLUMNS);
 
   const groupsQuery = useQuery({
@@ -68,6 +69,28 @@ export default function GroupsPage() {
         group.faculty.toLowerCase().includes(query),
     );
   }, [groups, search]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allVisibleSelected = filteredGroups.length > 0
+    && filteredGroups.every((group) => selectedSet.has(group.id));
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
+  };
+
+  const toggleAllVisible = () => {
+    if (allVisibleSelected) {
+      const visible = new Set(filteredGroups.map((group) => group.id));
+      setSelectedIds((current) => current.filter((id) => !visible.has(id)));
+      return;
+    }
+    setSelectedIds((current) => Array.from(new Set([
+      ...current,
+      ...filteredGroups.map((group) => group.id),
+    ])));
+  };
 
   const saveMutation = useMutation({
     mutationFn: ({
@@ -100,6 +123,7 @@ export default function GroupsPage() {
     mutationFn: (id: string) => adminApi.deleteGroupProgress(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: LIST_QUERY_KEY });
+      setSelectedIds([]);
       setActionError("");
       setNotice("Группа удалена.");
     },
@@ -108,6 +132,27 @@ export default function GroupsPage() {
       setActionError(messageOf(error, "Не удалось удалить группу"));
     },
   });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: string[]) => adminApi.bulkDeleteGroups(ids),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: LIST_QUERY_KEY });
+      setSelectedIds([]);
+      setActionError("");
+      setNotice(result.message);
+    },
+    onError: (error) => {
+      setNotice("");
+      setActionError(messageOf(error, "Не удалось удалить группы"));
+    },
+  });
+
+  const handleBulkDelete = () => {
+    if (selectedIds.length === 0) return;
+    if (window.confirm(`Удалить выбранные группы (${selectedIds.length})?`)) {
+      bulkDeleteMutation.mutate(selectedIds);
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -251,6 +296,14 @@ export default function GroupsPage() {
               />
               <button
                 type="button"
+                onClick={handleBulkDelete}
+                disabled={selectedIds.length === 0 || bulkDeleteMutation.isPending}
+                className="rounded-lg border border-[#fca5a5] bg-[#fef2f2] px-3.5 py-[7px] text-sm font-medium text-[#dc2626] hover:bg-[#fee2e2] disabled:opacity-50"
+              >
+                Удалить выбранные{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+              </button>
+              <button
+                type="button"
                 onClick={openCreate}
                 className="flex items-center gap-2 rounded-lg border border-[#3b82f6] bg-[#3b82f6] px-3.5 py-[7px] text-sm font-medium text-white hover:bg-[#2563eb]"
               >
@@ -296,6 +349,14 @@ export default function GroupsPage() {
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e5e7eb] bg-[#f9fafb]">
+                  <th className="w-10 px-3.5 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      aria-label="Выбрать все группы"
+                    />
+                  </th>
                   {visibleColumns.map((key) => (
                     <th
                       key={key}
@@ -313,6 +374,14 @@ export default function GroupsPage() {
                     onClick={() => router.push(`/admin/groups/${group.id}`)}
                     className="cursor-pointer border-b border-[#e5e7eb] transition-colors last:border-b-0 even:bg-[#f9fafb] hover:bg-[#eff6ff]"
                   >
+                    <td className="w-10 px-3.5 py-3" onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(group.id)}
+                        onChange={() => toggleSelected(group.id)}
+                        aria-label={`Выбрать группу ${group.name}`}
+                      />
+                    </td>
                     {visibleColumns.map((key) => (
                       <td key={key} className="px-3.5 py-3 align-middle text-[#1f2937]">
                         {cell(key, group)}

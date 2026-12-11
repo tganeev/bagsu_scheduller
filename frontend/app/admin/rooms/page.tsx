@@ -45,6 +45,7 @@ export default function RoomsPage() {
         create: adminApi.createRoom,
         update: adminApi.updateRoom,
         remove: adminApi.deleteRoom,
+        removeBulk: adminApi.bulkDeleteRooms,
       }}
       toPayload={(values) => ({
         number: String(values.number ?? ""),

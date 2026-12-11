@@ -8,6 +8,7 @@ import type {
   ScheduleEntry,
   ScheduleEntryPayload,
   ScheduleStatus,
+  ScheduleVersion,
   Subject,
   Teacher,
   TimeSlot,
@@ -63,6 +64,20 @@ export async function fetchApi<T = unknown>(
 }
 
 
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function fetchApiBlob(
   endpoint: string,
   options: RequestInit = {}
@@ -86,11 +101,14 @@ export async function fetchApiBlob(
 }
 
 export const scheduleApi = {
-  getGroups: (params?: { level?: string; form?: string; faculty?: string }) => {
+  getGroups: (params?: { level?: string; form?: string; faculty?: string; levels?: string[]; forms?: string[]; faculties?: string[] }) => {
     const query = new URLSearchParams();
     if (params?.level) query.set("level", params.level);
     if (params?.form) query.set("form", params.form);
     if (params?.faculty) query.set("faculty", params.faculty);
+    for (const value of params?.levels ?? []) query.append("levels", value);
+    for (const value of params?.forms ?? []) query.append("forms", value);
+    for (const value of params?.faculties ?? []) query.append("faculties", value);
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return fetchApi<Group[]>(`/groups${suffix}`);
   },
@@ -108,11 +126,17 @@ export const scheduleApi = {
   getRooms: () => fetchApi<Room[]>("/rooms"),
   getTimeSlots: () => fetchApi<TimeSlot[]>("/time-slots"),
 
-  getWeek: (groupId: string, weekStart: string, status?: ScheduleStatus) => {
+  getWeek: (groupId: string, weekStart: string, status?: ScheduleStatus, versionId?: string) => {
     const params = new URLSearchParams({ groupId, weekStart });
     if (status) params.set("status", status);
+    if (versionId) params.set("versionId", versionId);
     return fetchApi<ScheduleEntry[]>(`/schedule?${params.toString()}`);
   },
+
+  getVersions: () => fetchApi<ScheduleVersion[]>("/schedule/versions"),
+
+  publishVersion: (versionId: string) =>
+    fetchApi<PublishResponse>(`/schedule/versions/${versionId}/publish`, { method: "POST" }),
 
   create: (payload: ScheduleEntryPayload) =>
     fetchApi<ScheduleEntry>("/schedule", {
@@ -137,15 +161,68 @@ export const scheduleApi = {
 
   getMasterView: (filters: {
     faculty?: string;
+    faculties?: string[];
     course?: number;
-    weekStart: string;
+    courses?: number[];
+    level?: string;
+    levels?: string[];
+    form?: string;
+    forms?: string[];
+    weekStart?: string;
+    startDate?: string;
+    endDate?: string;
+    status?: ScheduleStatus;
+    versionId?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters.weekStart) params.set("weekStart", filters.weekStart);
+    if (filters.startDate) params.set("startDate", filters.startDate);
+    if (filters.endDate) params.set("endDate", filters.endDate);
+    if (filters.faculty) params.set("faculty", filters.faculty);
+    for (const value of filters.faculties ?? []) params.append("faculties", value);
+    if (filters.course) params.set("course", String(filters.course));
+    for (const value of filters.courses ?? []) params.append("courses", String(value));
+    if (filters.level) params.set("level", filters.level);
+    for (const value of filters.levels ?? []) params.append("levels", value);
+    if (filters.form) params.set("form", filters.form);
+    for (const value of filters.forms ?? []) params.append("forms", value);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.versionId) params.set("versionId", filters.versionId);
+    return fetchApi<ScheduleEntry[]>(`/schedule/master-view?${params.toString()}`);
+  },
+
+  downloadPdf: (filters: {
+    groupId?: string;
+    faculty?: string;
+    faculties?: string[];
+    course?: number;
+    courses?: number[];
+    level?: string;
+    levels?: string[];
+    form?: string;
+    forms?: string[];
+    weekStart?: string;
+    startDate?: string;
+    endDate?: string;
+    versionId?: string;
     status?: ScheduleStatus;
   }) => {
-    const params = new URLSearchParams({ weekStart: filters.weekStart });
+    const params = new URLSearchParams();
+    if (filters.groupId) params.set("groupId", filters.groupId);
     if (filters.faculty) params.set("faculty", filters.faculty);
+    for (const value of filters.faculties ?? []) params.append("faculties", value);
     if (filters.course) params.set("course", String(filters.course));
+    for (const value of filters.courses ?? []) params.append("courses", String(value));
+    if (filters.level) params.set("level", filters.level);
+    for (const value of filters.levels ?? []) params.append("levels", value);
+    if (filters.form) params.set("form", filters.form);
+    for (const value of filters.forms ?? []) params.append("forms", value);
+    if (filters.weekStart) params.set("weekStart", filters.weekStart);
+    if (filters.startDate) params.set("startDate", filters.startDate);
+    if (filters.endDate) params.set("endDate", filters.endDate);
+    if (filters.versionId) params.set("versionId", filters.versionId);
     if (filters.status) params.set("status", filters.status);
-    return fetchApi<ScheduleEntry[]>(`/schedule/master-view?${params.toString()}`);
+    return fetchApiBlob(`/public/schedule/pdf?${params.toString()}`);
   },
 
   publish: (weekStart: string, groupId?: string, faculty?: string, course?: number) =>

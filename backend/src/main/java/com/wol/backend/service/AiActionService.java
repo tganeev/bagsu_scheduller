@@ -18,6 +18,7 @@ import com.wol.backend.repository.RoomRepository;
 import com.wol.backend.repository.ScheduleEntryRepository;
 import com.wol.backend.repository.SubjectRepository;
 import com.wol.backend.repository.TeacherRepository;
+import com.wol.backend.repository.TeacherReportRepository;
 import com.wol.backend.repository.TimeSlotRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +72,7 @@ public class AiActionService {
     private final ScheduleEntryRepository scheduleEntryRepository;
     private final ScheduleService scheduleService;
     private final ScheduleGeneratorService scheduleGeneratorService;
+    private final TeacherReportRepository teacherReportRepository;
 
     public AiActionService(ObjectMapper objectMapper,
                            GroupRepository groupRepository,
@@ -80,7 +82,8 @@ public class AiActionService {
                            TimeSlotRepository timeSlotRepository,
                            ScheduleEntryRepository scheduleEntryRepository,
                            ScheduleService scheduleService,
-                           ScheduleGeneratorService scheduleGeneratorService) {
+                           ScheduleGeneratorService scheduleGeneratorService,
+                           TeacherReportRepository teacherReportRepository) {
         this.objectMapper = objectMapper;
         this.groupRepository = groupRepository;
         this.subjectRepository = subjectRepository;
@@ -90,6 +93,7 @@ public class AiActionService {
         this.scheduleEntryRepository = scheduleEntryRepository;
         this.scheduleService = scheduleService;
         this.scheduleGeneratorService = scheduleGeneratorService;
+        this.teacherReportRepository = teacherReportRepository;
     }
 
     public Optional<ActionResult> handleAction(String llmResponse) {
@@ -207,7 +211,8 @@ public class AiActionService {
                 teacher.getId(),
                 room.getId(),
                 lessonType,
-                ScheduleStatus.DRAFT
+                ScheduleStatus.DRAFT,
+                null
         );
 
         try {
@@ -488,7 +493,14 @@ public class AiActionService {
         }
 
         int deletedCount = entries.size();
-        scheduleEntryRepository.deleteAll(entries);
+        List<UUID> entryIds = entries.stream()
+                .map(ScheduleEntry::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (!entryIds.isEmpty()) {
+            teacherReportRepository.deleteByScheduleEntryIdIn(entryIds);
+        }
+        scheduleEntryRepository.deleteAllById(entryIds);
         String subjectPart = subject == null
                 ? ""
                 : " по дисциплине «" + subject.getName() + "»";

@@ -22,6 +22,10 @@ public class ScheduleEntry {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "version_id")
+    private ScheduleVersion version;
+
     private LocalDate date;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -52,6 +56,8 @@ public class ScheduleEntry {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public ScheduleVersion getVersion() { return version; }
+    public void setVersion(ScheduleVersion version) { this.version = version; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
     public TimeSlot getTimeSlot() { return timeSlot; }

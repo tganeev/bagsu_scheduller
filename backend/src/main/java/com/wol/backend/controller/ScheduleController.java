@@ -8,6 +8,7 @@ import com.wol.backend.dto.PublishResponse;
 import com.wol.backend.dto.ScheduleEntryRequest;
 import com.wol.backend.dto.ScheduleEntryResponse;
 import com.wol.backend.entity.ScheduleStatus;
+import com.wol.backend.entity.ScheduleVersion;
 import com.wol.backend.service.ScheduleService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,8 +41,9 @@ public class ScheduleController {
             @RequestParam(required = false) LocalDate date,
             @RequestParam(required = false) LocalDate weekStart,
             @RequestParam UUID groupId,
-            @RequestParam(required = false) ScheduleStatus status) {
-        return scheduleService.getEntries(date, weekStart, groupId, status);
+            @RequestParam(required = false) ScheduleStatus status,
+            @RequestParam(required = false) UUID versionId) {
+        return scheduleService.getEntries(date, weekStart, groupId, status, versionId);
     }
 
     @PostMapping
@@ -78,12 +80,30 @@ public class ScheduleController {
     @GetMapping("/master-view")
     public List<ScheduleEntryResponse> getMasterView(
             @RequestParam(required = false) String faculty,
+            @RequestParam(required = false) List<String> faculties,
             @RequestParam(required = false) Integer course,
+            @RequestParam(required = false) List<Integer> courses,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) List<String> levels,
+            @RequestParam(required = false) String form,
+            @RequestParam(required = false) List<String> forms,
             @RequestParam(required = false) LocalDate weekStart,
             @RequestParam(required = false) LocalDate startDate,
             @RequestParam(required = false) LocalDate endDate,
-            @RequestParam(required = false) ScheduleStatus status) {
-        return scheduleService.getMasterViewEntries(faculty, course, weekStart, startDate, endDate, status);
+            @RequestParam(required = false) ScheduleStatus status,
+            @RequestParam(required = false) UUID versionId) {
+        return scheduleService.getMasterViewEntries(faculty, faculties, course, courses, level, levels, form, forms,
+                weekStart, startDate, endDate, status, versionId);
+    }
+
+    @GetMapping("/versions")
+    public List<ScheduleVersion> getVersions() {
+        return scheduleService.getVersions();
+    }
+
+    @PostMapping("/versions/{id}/publish")
+    public PublishResponse publishVersion(@PathVariable UUID id) {
+        return scheduleService.publishVersion(id);
     }
 
     @PostMapping("/publish")

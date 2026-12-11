@@ -1,5 +1,9 @@
 package com.wol.backend;
 
+import com.wol.backend.entity.Teacher;
+import com.wol.backend.repository.TeacherRepository;
+import com.wol.backend.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +29,28 @@ class RbacSecurityIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private TeacherRepository teacherRepository;
+    @Autowired
+    private UserRepository userRepository;
+
+    @BeforeEach
+    void linkDemoTeacher() {
+        Teacher teacher = teacherRepository.findAll().stream().findFirst().orElseGet(() -> {
+            Teacher created = new Teacher();
+            created.setLastName("Тестов");
+            created.setFirstName("Преподаватель");
+            created.setMiddleName("Тестович");
+            created.setDepartment("Тестовая кафедра");
+            return teacherRepository.save(created);
+        });
+        userRepository.findByEmail("teacher").ifPresent(user -> {
+            if (user.getTeacher() == null) {
+                user.setTeacher(teacher);
+                userRepository.save(user);
+            }
+        });
+    }
 
     @Test
     void seedsDemoRolesAndReturnsPermissions() throws Exception {

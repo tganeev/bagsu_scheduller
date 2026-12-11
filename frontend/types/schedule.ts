@@ -48,6 +48,15 @@ export interface ScheduleEntry {
   room: Room;
   lessonType: LessonType;
   status: ScheduleStatus;
+  versionId?: string | null;
+}
+
+export interface ScheduleVersion {
+  id: string;
+  name: string;
+  createdAt: string;
+  status: ScheduleStatus;
+  isActive: boolean;
 }
 
 export interface ScheduleEntryPayload {
@@ -59,6 +68,7 @@ export interface ScheduleEntryPayload {
   roomId: string;
   lessonType: LessonType;
   status?: ScheduleStatus;
+  versionId?: string | null;
 }
 
 export interface ConflictCheckPayload {

@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-11T12:20:30.943Z" hostname="kk-c6.ufa.21-school.ru" time="0.174">
+<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:38:38.758Z" hostname="kk-c6.ufa.21-school.ru" time="1.327">
   <properties/>
-  <testcase name="publishSupportsCourseFilter()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.023"/>
-  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.008"/>
-  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.085"/>
-  <testcase name="masterViewSupportsFacultyAndCourseFilters()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.024"/>
-  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.027"/>
-  <system-out><![CDATA[2026-12-11T17:20:30.943+05:00  INFO 3694215 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T17:20:30.944+05:00  INFO 3694215 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
-2026-12-11T17:20:30.945+05:00  INFO 3694215 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T17:20:30.946+05:00  INFO 3694215 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
-Reference similarity: time=0.16, teacher=0.38, overall=0.27, generated=50
+  <testcase name="publishSupportsCourseFilter()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.564"/>
+  <testcase name="bulkDeleteRemovesTeacherReportsForDeletedEntries()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.252"/>
+  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.217"/>
+  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.136"/>
+  <testcase name="masterViewSupportsFacultyAndCourseFilters()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.079"/>
+  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.074"/>
+  <system-out><![CDATA[2026-12-11T20:38:38.758+05:00  INFO 3747272 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T20:38:38.759+05:00  INFO 3747272 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+2026-12-11T20:38:38.760+05:00  INFO 3747272 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T20:38:38.760+05:00  INFO 3747272 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+2026-12-11T20:38:39.266+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-11T20:38:39.549+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-11T20:38:39.786+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-11T20:38:39.876+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
+Reference similarity: time=0.22, teacher=0.42, overall=0.32, generated=50
+2026-12-11T20:38:39.989+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
+2026-12-11T20:38:40.058+05:00  INFO 3747272 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

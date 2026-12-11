@@ -47,6 +47,7 @@ export default function TimeSlotsPage() {
         create: adminApi.createTimeSlot,
         update: adminApi.updateTimeSlot,
         remove: adminApi.deleteTimeSlot,
+        removeBulk: adminApi.bulkDeleteTimeSlots,
       }}
       toPayload={(values) => ({
         pairNumber: Number(values.pairNumber ?? 1),

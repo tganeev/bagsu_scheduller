@@ -20,5 +20,6 @@ public record ScheduleEntryResponse(
         Teacher teacher,
         Room room,
         LessonType lessonType,
-        ScheduleStatus status
+        ScheduleStatus status,
+        UUID versionId
 ) {}

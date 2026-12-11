@@ -14,7 +14,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, scheduleApi } from "@/lib/api";
+import { ApiError, downloadBlob, scheduleApi } from "@/lib/api";
 import { getWeekDates } from "@/lib/date";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
 import { useScheduleStore } from "@/lib/scheduleStore";
@@ -76,10 +76,10 @@ export default function ScheduleBuilderPage() {
 
   const [groupId, setGroupId] = useState("");
   const [viewMode, setViewMode] = useState<ScheduleViewMode>("group");
-  const [level, setLevel] = useState("");
-  const [studyForm, setStudyForm] = useState("");
-  const [faculty, setFaculty] = useState("");
-  const [course, setCourse] = useState(0);
+  const [levels, setLevels] = useState<string[]>([]);
+  const [studyForms, setStudyForms] = useState<string[]>([]);
+  const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
+  const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
   const currentWeek = useCurrentWeek();
   const [weekOverride, setWeekOverride] = useState<string | null>(null);
   const weekStart = weekOverride ?? currentWeek;
@@ -90,6 +90,11 @@ export default function ScheduleBuilderPage() {
   const [subjectFilterIds, setSubjectFilterIds] = useState<string[]>([]);
   const [teacherFilterIds, setTeacherFilterIds] = useState<string[]>([]);
   const [roomFilterIds, setRoomFilterIds] = useState<string[]>([]);
+  const [versionId, setVersionId] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : (new URLSearchParams(window.location.search).get("versionId") ?? "")
+  );
   const sidebarOpen = useSyncExternalStore(subscribeSidebar, getSidebarSnapshot, () => true);
   const toggleSidebar = useCallback(() => {
     try {
@@ -105,9 +110,14 @@ export default function ScheduleBuilderPage() {
   const removeEntry = useScheduleStore((state) => state.removeEntry);
   const moveEntry = useScheduleStore((state) => state.moveEntry);
 
+  const versionsQuery = useQuery({
+    queryKey: ["schedule-versions"],
+    queryFn: scheduleApi.getVersions,
+  });
+
   const groupsQuery = useQuery({
-    queryKey: ["groups", level, studyForm],
-    queryFn: () => scheduleApi.getGroups({ level: level || undefined, form: studyForm || undefined }),
+    queryKey: ["groups", levels, studyForms],
+    queryFn: () => scheduleApi.getGroups({ levels, forms: studyForms }),
   });
   const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: scheduleApi.getSubjects });
   const teachersQuery = useQuery({ queryKey: ["teachers"], queryFn: scheduleApi.getTeachers });
@@ -115,6 +125,10 @@ export default function ScheduleBuilderPage() {
   const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: scheduleApi.getTimeSlots });
 
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  const versions = versionsQuery.data ?? [];
+  const activeVersionId = versions.some((version) => version.id === versionId)
+    ? versionId
+    : (versions.find((version) => version.isActive)?.id ?? versions[0]?.id ?? "");
   const subjects = subjectsQuery.data ?? [];
   const teachers = teachersQuery.data ?? [];
   const rooms = roomsQuery.data ?? [];
@@ -127,7 +141,6 @@ export default function ScheduleBuilderPage() {
       ),
     [groups]
   );
-  const activeFaculty = faculties.includes(faculty) ? faculty : (faculties[0] ?? "");
   const courses = useMemo(
     () =>
       Array.from(
@@ -139,57 +152,51 @@ export default function ScheduleBuilderPage() {
       ).sort((a, b) => a - b),
     [groups]
   );
-  const activeCourse = courses.includes(course) ? course : (courses[0] ?? 0);
-  const facultyGroups = useMemo(
-    () =>
-      groups
-        .filter((group) => group.faculty === activeFaculty)
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [groups, activeFaculty]
-  );
-  const flowGroups = useMemo(
-    () =>
-      groups
-        .filter((group) => group.course === activeCourse)
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [groups, activeCourse]
-  );
-  const masterGroups =
-    viewMode === "faculty" ? facultyGroups : viewMode === "flow" ? flowGroups : [];
+  const masterGroups = useMemo(() => {
+    return groups
+      .filter((group) => selectedFaculties.length === 0 || selectedFaculties.includes(group.faculty))
+      .filter((group) => selectedCourses.length === 0 || (typeof group.course === "number" && selectedCourses.includes(group.course)))
+      .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  }, [groups, selectedCourses, selectedFaculties]);
 
-  const weekKey = ["schedule", activeGroupId, weekStart] as const;
+  const weekKey = ["schedule", activeGroupId, weekStart, activeVersionId] as const;
   const masterKey = [
     "schedule-master",
     viewMode,
-    viewMode === "faculty" ? activeFaculty : viewMode === "flow" ? activeCourse : 0,
+    selectedFaculties,
+    selectedCourses,
+    levels,
+    studyForms,
     weekStart,
+    activeVersionId,
   ] as const;
 
   const weekQuery = useQuery({
     queryKey: weekKey,
-    queryFn: () => scheduleApi.getWeek(activeGroupId, weekStart),
+    queryFn: () => scheduleApi.getWeek(activeGroupId, weekStart, undefined, activeVersionId || undefined),
     enabled: Boolean(viewMode === "group" && activeGroupId && weekStart),
   });
+
+
 
   const masterQuery = useQuery({
     queryKey: masterKey,
     queryFn: () =>
       scheduleApi.getMasterView({
-        faculty: viewMode === "faculty" ? activeFaculty : undefined,
-        course: viewMode === "flow" ? activeCourse : undefined,
+        faculties: selectedFaculties,
+        courses: selectedCourses,
+        levels,
+        forms: studyForms,
         weekStart,
+        versionId: activeVersionId || undefined,
       }),
-    enabled: Boolean(
-      viewMode !== "group" &&
-        weekStart &&
-        (viewMode === "faculty" ? activeFaculty : activeCourse > 0)
-    ),
+    enabled: Boolean(viewMode !== "group" && weekStart),
   });
 
   useEffect(() => {
     if (viewMode !== "group") return;
     setEntries([]);
-  }, [activeGroupId, weekStart, setEntries, viewMode]);
+  }, [activeGroupId, weekStart, activeVersionId, setEntries, viewMode]);
 
   useEffect(() => {
     if (viewMode !== "group" || !weekQuery.data) return;
@@ -280,6 +287,7 @@ export default function ScheduleBuilderPage() {
         roomId: entry.room.id,
         lessonType: entry.lessonType,
         status: entry.status,
+        versionId: entry.versionId ?? (activeVersionId || null),
       }),
     onMutate: async (variables) => {
       if (viewMode !== "group") return { previous: undefined };
@@ -333,22 +341,53 @@ export default function ScheduleBuilderPage() {
   });
 
   const publishMutation = useMutation({
-    mutationFn: () => {
-      if (viewMode === "faculty") {
-        return scheduleApi.publish(weekStart, undefined, activeFaculty);
+    mutationFn: async () => {
+      if (activeVersionId) {
+        return scheduleApi.publishVersion(activeVersionId);
       }
-      if (viewMode === "flow") {
-        return scheduleApi.publish(weekStart, undefined, undefined, activeCourse);
+      if (viewMode !== "group") {
+        const targets = selectedFaculties.length > 0 ? selectedFaculties : [""];
+        const courseTargets = selectedCourses.length > 0 ? selectedCourses : [undefined as number | undefined];
+        let published = 0;
+        for (const f of targets) {
+          for (const c of courseTargets) {
+            const result = await scheduleApi.publish(weekStart, undefined, f || undefined, c);
+            published += result.published ?? 0;
+          }
+        }
+        return { published, message: `Опубликовано пар: ${published}` };
       }
       return scheduleApi.publish(weekStart, activeGroupId);
     },
     onSuccess: (result) => {
       pushToast(result.message, "success");
       invalidateSchedule();
+      queryClient.invalidateQueries({ queryKey: ["schedule-versions"] });
     },
     onError: (error) => {
       pushToast(
         error instanceof ApiError ? error.message : "Не удалось опубликовать расписание",
+        "error"
+      );
+    },
+  });
+
+  const pdfMutation = useMutation({
+    mutationFn: async () => {
+      const blob = await scheduleApi.downloadPdf({
+        groupId: viewMode === "group" ? activeGroupId : undefined,
+        faculties: viewMode !== "group" ? selectedFaculties : undefined,
+        courses: viewMode !== "group" ? selectedCourses : undefined,
+        levels: viewMode !== "group" ? levels : undefined,
+        forms: viewMode !== "group" ? studyForms : undefined,
+        weekStart,
+        versionId: activeVersionId || undefined,
+      });
+      downloadBlob(blob, `schedule-${weekStart}.pdf`);
+    },
+    onError: (error) => {
+      pushToast(
+        error instanceof ApiError ? error.message : "Не удалось скачать PDF",
         "error"
       );
     },
@@ -461,10 +500,14 @@ export default function ScheduleBuilderPage() {
   };
 
   const handleSave = async (payload: ScheduleEntryPayload) => {
+    const versionedPayload = {
+      ...payload,
+      versionId: payload.versionId ?? (activeVersionId || null),
+    };
     if (modal?.entry) {
-      await updateMutation.mutateAsync({ id: modal.entry.id, payload });
+      await updateMutation.mutateAsync({ id: modal.entry.id, payload: versionedPayload });
     } else {
-      await createMutation.mutateAsync(payload);
+      await createMutation.mutateAsync(versionedPayload);
     }
   };
 
@@ -529,23 +572,32 @@ export default function ScheduleBuilderPage() {
                 onViewModeChange={(mode) => {
                   setViewMode(mode);
                   setActiveDrag(null);
+                  if (mode !== "group") {
+                    setSelectedFaculties((prev) => (prev.length > 0 ? prev : faculties));
+                    setSelectedCourses((prev) => (prev.length > 0 ? prev : courses));
+                  }
                 }}
-                level={level}
-                onLevelChange={setLevel}
-                studyForm={studyForm}
-                onStudyFormChange={setStudyForm}
-                faculty={activeFaculty}
+                levels={levels}
+                onLevelsChange={setLevels}
+                studyForms={studyForms}
+                onStudyFormsChange={setStudyForms}
                 faculties={faculties}
-                onFacultyChange={setFaculty}
+                selectedFaculties={selectedFaculties}
+                onFacultiesChange={setSelectedFaculties}
                 courses={courses}
-                course={activeCourse}
-                onCourseChange={setCourse}
+                selectedCourses={selectedCourses}
+                onCoursesChange={setSelectedCourses}
                 weekStart={weekStart}
                 onWeekChange={setWeekOverride}
+                versions={versions}
+                versionId={activeVersionId}
+                onVersionChange={setVersionId}
                 onAdd={() => openAddModal()}
                 onPublish={() => publishMutation.mutate()}
                 onClear={() => setClearOpen(true)}
+                onDownloadPdf={() => pdfMutation.mutate()}
                 publishing={publishMutation.isPending}
+                downloadingPdf={pdfMutation.isPending}
                 sidebarOpen={sidebarOpen}
                 onToggleSidebar={toggleSidebar}
               />
@@ -596,11 +648,13 @@ export default function ScheduleBuilderPage() {
                     onDelete={(entry) => deleteMutation.mutate(entry.id)}
                   />
                 )
-              ) : !weekStart ||
-                (viewMode === "faculty" ? !activeFaculty : activeCourse <= 0) ||
-                masterQuery.isPending ? (
+              ) : !weekStart || masterQuery.isPending ? (
                 <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-                  {groups.length === 0 ? "Нет групп по выбранным критериям" : "Загрузка расписания…"}
+                  Загрузка расписания…
+                </div>
+              ) : masterGroups.length === 0 ? (
+                <div className="rounded-lg border border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                  Нет групп по выбранным критериям
                 </div>
               ) : masterQuery.isError ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">

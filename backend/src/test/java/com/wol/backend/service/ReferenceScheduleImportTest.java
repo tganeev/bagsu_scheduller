@@ -4,11 +4,14 @@ import com.wol.backend.dto.GeneratorRequest;
 import com.wol.backend.dto.GeneratorResult;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.ScheduleStatus;
+import com.wol.backend.entity.TeacherReport;
 import com.wol.backend.repository.CurriculumRepository;
 import com.wol.backend.repository.GroupRepository;
 import com.wol.backend.repository.ScheduleEntryRepository;
 import com.wol.backend.repository.SubjectRepository;
+import com.wol.backend.repository.TeacherReportRepository;
 import com.wol.backend.repository.TeacherRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +33,8 @@ class ReferenceScheduleImportTest {
     @Autowired
     private ReferenceScheduleService referenceScheduleService;
     @Autowired
+    private ReferenceScheduleImporter referenceScheduleImporter;
+    @Autowired
     private GroupRepository groupRepository;
     @Autowired
     private TeacherRepository teacherRepository;
@@ -43,6 +48,13 @@ class ReferenceScheduleImportTest {
     private ScheduleGeneratorService scheduleGeneratorService;
     @Autowired
     private ScheduleService scheduleService;
+    @Autowired
+    private TeacherReportRepository teacherReportRepository;
+
+    @BeforeEach
+    void importReferenceData() {
+        referenceScheduleImporter.importIfNeeded();
+    }
 
     @Test
     void importsReferenceScheduleIntoDirectoriesAndTimetable() {
@@ -127,6 +139,28 @@ class ReferenceScheduleImportTest {
         var result = scheduleService.publish(WEEK_START, null, null, 4);
         assertThat(result).isNotNull();
         assertThat(result.message()).contains("Опубликовано пар:");
+    }
+
+    @Test
+    @Transactional
+    void bulkDeleteRemovesTeacherReportsForDeletedEntries() {
+        LocalDate date = LocalDate.of(2026, 11, 30);
+        ScheduleEntry entry = scheduleEntryRepository.findByDateBetween(date, date).stream()
+                .findFirst()
+                .orElseThrow();
+
+        TeacherReport report = new TeacherReport();
+        report.setScheduleEntry(entry);
+        report.setTeacher(entry.getTeacher());
+        report.setDate(entry.getDate());
+        report.setConducted(true);
+        report.setActualHours(2);
+        teacherReportRepository.save(report);
+
+        var result = scheduleService.bulkDelete(date, date, null, List.of(entry.getGroup().getId()));
+
+        assertThat(result.deleted()).isGreaterThan(0);
+        assertThat(teacherReportRepository.findById(report.getId())).isEmpty();
     }
 
     @Test

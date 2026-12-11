@@ -14,5 +14,6 @@ public record ScheduleEntryRequest(
         UUID teacherId,
         UUID roomId,
         LessonType lessonType,
-        ScheduleStatus status
+        ScheduleStatus status,
+        UUID versionId
 ) {}

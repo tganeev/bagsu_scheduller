@@ -8,6 +8,7 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ interface CrudApi<T, P> {
   create: (payload: P) => Promise<T>;
   update: (id: string, payload: P) => Promise<T>;
   remove: (id: string) => Promise<void>;
+  removeBulk?: (ids: string[]) => Promise<{ deleted: number; message: string }>;
 }
 
 interface CrudPageProps<T extends { id: string }, P> {
@@ -61,6 +63,8 @@ export default function CrudPage<T extends { id: string }, P>({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
   const [mutationError, setMutationError] = useState("");
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [bulkNotice, setBulkNotice] = useState("");
 
   const query = useQuery({ queryKey, queryFn: api.list });
   const rows = query.data ?? [];
@@ -94,6 +98,24 @@ export default function CrudPage<T extends { id: string }, P>({
     mutationFn: (id: string) => api.remove(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey });
+      setRowSelection({});
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: string[]) => {
+      if (!api.removeBulk) {
+        throw new Error("Массовое удаление недоступно");
+      }
+      return api.removeBulk(ids);
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey });
+      setRowSelection({});
+      setBulkNotice(result.message);
+    },
+    onError: (error) => {
+      setBulkNotice(error instanceof Error ? error.message : "Не удалось удалить записи");
     },
   });
 
@@ -119,6 +141,28 @@ export default function CrudPage<T extends { id: string }, P>({
 
   const allColumns = useMemo<ColumnDef<T>[]>(
     () => [
+      ...(api.removeBulk
+        ? [{
+            id: "select",
+            header: ({ table }) => (
+              <input
+                type="checkbox"
+                checked={table.getIsAllRowsSelected()}
+                onChange={table.getToggleAllRowsSelectedHandler()}
+                aria-label="Выбрать все"
+              />
+            ),
+            enableSorting: false,
+            cell: ({ row }) => (
+              <input
+                type="checkbox"
+                checked={row.getIsSelected()}
+                onChange={row.getToggleSelectedHandler()}
+                aria-label="Выбрать запись"
+              />
+            ),
+          } satisfies ColumnDef<T>]
+        : []),
       ...columns,
       {
         id: "actions",
@@ -145,19 +189,32 @@ export default function CrudPage<T extends { id: string }, P>({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [columns]
+    [columns, api.removeBulk]
   );
 
   const table = useReactTable({
     data: rows,
     columns: allColumns,
-    state: { sorting, globalFilter },
+    state: { sorting, globalFilter, rowSelection },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: Boolean(api.removeBulk),
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
+
+  const selectedIds = table.getSelectedRowModel().rows.map((row) => row.original.id);
+
+  const handleBulkDelete = () => {
+    if (!api.removeBulk || selectedIds.length === 0) return;
+    if (window.confirm(`Удалить выбранные записи (${selectedIds.length})?`)) {
+      setBulkNotice("");
+      bulkDeleteMutation.mutate(selectedIds);
+    }
+  };
 
   const submit = form.handleSubmit((values) => {
     setMutationError("");
@@ -179,6 +236,16 @@ export default function CrudPage<T extends { id: string }, P>({
               placeholder="Поиск…"
               className="rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
             />
+            {api.removeBulk ? (
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={selectedIds.length === 0 || bulkDeleteMutation.isPending}
+                className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+              >
+                Удалить выбранные{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={openCreate}
@@ -188,6 +255,12 @@ export default function CrudPage<T extends { id: string }, P>({
             </button>
           </div>
         </div>
+
+        {bulkNotice ? (
+          <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+            {bulkNotice}
+          </div>
+        ) : null}
 
         {deleteMutation.isError ? (
           <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">

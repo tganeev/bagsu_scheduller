@@ -5,7 +5,15 @@ import java.util.Map;
 
 public class GeneratorRequest {
     private String faculty;
+    private java.util.List<String> faculties;
+    private String studyForm;
+    private java.util.List<String> studyForms;
+    private String level;
+    private java.util.List<String> levels;
+    private Integer course;
+    private java.util.List<Integer> courses;
     private LocalDate weekStart;
+    private LocalDate startDate;
     private LocalDate endDate;
     private String group;
     private boolean avoidTeacherConflicts = true;
@@ -27,7 +35,15 @@ public class GeneratorRequest {
     }
 
     public String faculty() { return faculty; }
+    public java.util.List<String> faculties() { return faculties; }
+    public String studyForm() { return studyForm; }
+    public java.util.List<String> studyForms() { return studyForms; }
+    public String level() { return level; }
+    public java.util.List<String> levels() { return levels; }
+    public Integer course() { return course; }
+    public java.util.List<Integer> courses() { return courses; }
     public LocalDate weekStart() { return weekStart; }
+    public LocalDate startDate() { return startDate; }
     public LocalDate endDate() { return endDate; }
     public String group() { return group; }
     public boolean avoidTeacherConflicts() { return avoidTeacherConflicts; }
@@ -38,8 +54,24 @@ public class GeneratorRequest {
 
     public String getFaculty() { return faculty; }
     public void setFaculty(String faculty) { this.faculty = faculty; }
+    public java.util.List<String> getFaculties() { return faculties; }
+    public void setFaculties(java.util.List<String> faculties) { this.faculties = faculties; }
+    public String getStudyForm() { return studyForm; }
+    public void setStudyForm(String studyForm) { this.studyForm = studyForm; }
+    public java.util.List<String> getStudyForms() { return studyForms; }
+    public void setStudyForms(java.util.List<String> studyForms) { this.studyForms = studyForms; }
+    public String getLevel() { return level; }
+    public void setLevel(String level) { this.level = level; }
+    public java.util.List<String> getLevels() { return levels; }
+    public void setLevels(java.util.List<String> levels) { this.levels = levels; }
+    public Integer getCourse() { return course; }
+    public void setCourse(Integer course) { this.course = course; }
+    public java.util.List<Integer> getCourses() { return courses; }
+    public void setCourses(java.util.List<Integer> courses) { this.courses = courses; }
     public LocalDate getWeekStart() { return weekStart; }
     public void setWeekStart(LocalDate weekStart) { this.weekStart = weekStart; }
+    public LocalDate getStartDate() { return startDate; }
+    public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public LocalDate getEndDate() { return endDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public String getGroup() { return group; }

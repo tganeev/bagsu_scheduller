@@ -36,6 +36,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/schedule/**",
                                 "/api/public/schedule-settings",
+                                "/api/public/schedule/pdf",
                                 "/api/groups/**",
                                 "/api/teachers/**",
                                 "/api/subjects/**",
