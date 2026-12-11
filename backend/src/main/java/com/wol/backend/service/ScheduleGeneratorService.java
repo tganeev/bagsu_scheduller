@@ -110,6 +110,7 @@ public class ScheduleGeneratorService {
         boolean avoidRoom = request.avoidRoomConflicts();
         boolean avoidGroup = request.avoidGroupConflicts();
         boolean respectRoomTypes = request.respectRoomTypes();
+        boolean respectTeacherNorm = request.respectTeacherNorm();
 
         List<CurriculumEntry> curricula = buildCurricula(groups);
         List<Teacher> teachers = teacherRepository.findAll();
@@ -183,11 +184,11 @@ public class ScheduleGeneratorService {
             if (placedTasks.contains(task)) continue;
 
             Placement placement = tryPlaceTask(task, days, slots, taskTeachers, teachers, rooms,
-                    avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, constraints, false,
+                    avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, respectTeacherNorm, constraints, false,
                     busyTeacher, busyRoom, busyGroup, groupDayCount, teacherDaySlots, generated);
             if (placement == null) {
                 placement = tryPlaceTask(task, days, slots, taskTeachers, teachers, rooms,
-                        avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, constraints, true,
+                        avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, respectTeacherNorm, constraints, true,
                         busyTeacher, busyRoom, busyGroup, groupDayCount, teacherDaySlots, generated);
                 if (placement != null) {
                     unplacedConstraints.add(task.subject().getName() + " (" + task.group().getName() + "): мягкое ограничение ослаблено");
@@ -425,7 +426,8 @@ public class ScheduleGeneratorService {
     private Placement tryPlaceTask(Task task, List<LocalDate> days, List<TimeSlot> slots,
                                    Map<String, List<Teacher>> taskTeachers, List<Teacher> allTeachers,
                                    List<Room> rooms, boolean avoidTeacher, boolean avoidRoom,
-                                   boolean avoidGroup, boolean respectRoomTypes, Map<String, Object> constraints,
+                                   boolean avoidGroup, boolean respectRoomTypes, boolean respectTeacherNorm,
+                                   Map<String, Object> constraints,
                                    boolean relaxSoft, Set<String> busyTeacher, Set<String> busyRoom,
                                    Set<String> busyGroup, Map<String, Integer> groupDayCount,
                                    Map<String, Set<Integer>> teacherDaySlots, List<ScheduleEntry> generated) {
@@ -442,7 +444,7 @@ public class ScheduleGeneratorService {
             if (violatesMaxLessonsPerDay(task, day, constraints, relaxSoft, groupDayCount)) continue;
             for (Teacher teacher : candidates) {
                 if (violatesAvoidTeacherOnDay(teacher, day, constraints, relaxSoft)) continue;
-                if (teacherWeeklyOverloaded(teacher, busyTeacher, days, 10)) continue;
+                if (respectTeacherNorm && teacherWeeklyOverloaded(teacher, busyTeacher, days, 10)) continue;
                 List<TimeSlot> shuffledSlots = new ArrayList<>(slots);
                 java.util.Collections.shuffle(shuffledSlots, random);
                 List<TimeSlot> orderedSlots = orderSlots(shuffledSlots, task, teacher, day, teacherDaySlots, relaxSoft);

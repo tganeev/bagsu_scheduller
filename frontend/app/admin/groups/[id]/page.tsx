@@ -187,16 +187,22 @@ export default function GroupDetailPage() {
     [allSemesters],
   );
 
+  const defaultCourse = group?.course && allCourses.includes(group.course)
+    ? group.course
+    : (allCourses[0] ?? null);
   const activeCourses =
     courseSelection.length > 0
       ? courseSelection.map(Number).filter((course) => allCourses.includes(course))
-      : allCourses;
+      : (defaultCourse ? [defaultCourse] : allCourses);
   const availableSemesters = allSemesters.filter((semester) =>
     activeCourses.includes(Math.ceil(semester / 2)),
   );
+  const defaultSemester = group?.currentSemester && availableSemesters.includes(group.currentSemester)
+    ? group.currentSemester
+    : (availableSemesters[0] ?? null);
   const selectedSemesters =
     semesterSelection === null
-      ? availableSemesters
+      ? (defaultSemester ? [defaultSemester] : availableSemesters)
       : semesterSelection
           .map(Number)
           .filter((semester) => availableSemesters.includes(semester));

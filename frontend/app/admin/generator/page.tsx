@@ -26,10 +26,17 @@ export default function GeneratorPage() {
   const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
   const [selectedStudyForms, setSelectedStudyForms] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [avoidTeacherConflicts, setAvoidTeacherConflicts] = useState(true);
   const [avoidRoomConflicts, setAvoidRoomConflicts] = useState(true);
   const [avoidGroupConflicts, setAvoidGroupConflicts] = useState(true);
   const [respectRoomTypes, setRespectRoomTypes] = useState(true);
+  const [respectTeacherNorm, setRespectTeacherNorm] = useState(true);
+  const [maxLessonsPerDay, setMaxLessonsPerDay] = useState("5");
+  const [forbiddenDay, setForbiddenDay] = useState("");
+  const [forbiddenTeacher, setForbiddenTeacher] = useState("");
+  const [subjectPreference, setSubjectPreference] = useState("");
+  const [subjectPreferenceTime, setSubjectPreferenceTime] = useState("MORNING");
   const [result, setResult] = useState<GeneratorResult | null>(null);
 
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
@@ -56,8 +63,19 @@ export default function GeneratorPage() {
   };
 
   const generateMutation = useMutation({
-    mutationFn: () =>
-      fetchApi<GeneratorResult>("/admin/generator/run", {
+    mutationFn: () => {
+      const constraints: Record<string, unknown> = {};
+      const maxPerDay = Number(maxLessonsPerDay);
+      if (Number.isFinite(maxPerDay) && maxPerDay > 0) {
+        constraints.max_lessons_per_day = [{ max: maxPerDay }];
+      }
+      if (forbiddenTeacher.trim() && forbiddenDay) {
+        constraints.avoid_teacher_on_day = [{ teacher: forbiddenTeacher.trim(), day: forbiddenDay }];
+      }
+      if (subjectPreference.trim()) {
+        constraints.subject_time_preference = [{ subject: subjectPreference.trim(), timeOfDay: subjectPreferenceTime }];
+      }
+      return fetchApi<GeneratorResult>("/admin/generator/run", {
         method: "POST",
         body: JSON.stringify({
           faculties: selectedFaculties,
@@ -70,8 +88,11 @@ export default function GeneratorPage() {
           avoidRoomConflicts,
           avoidGroupConflicts,
           respectRoomTypes,
+          respectTeacherNorm,
+          constraints,
         }),
-      }),
+      });
+    },
     onSuccess: (data) => {
       setResult(data);
       queryClient.invalidateQueries({ queryKey: ["schedule-versions"] });
@@ -176,19 +197,77 @@ export default function GeneratorPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 text-sm text-gray-700">
-                {[
-                  [avoidTeacherConflicts, setAvoidTeacherConflicts, "Исключать конфликты преподавателей"],
-                  [avoidRoomConflicts, setAvoidRoomConflicts, "Исключать конфликты аудиторий"],
-                  [avoidGroupConflicts, setAvoidGroupConflicts, "Исключать конфликты групп"],
-                  [respectRoomTypes, setRespectRoomTypes, "Учитывать типы аудиторий (спортзал для физкультуры)"],
-                ].map(([value, setter, label], i) => (
-                  <label key={i} className="flex items-center gap-2">
-                    <input type="checkbox" checked={value as boolean} onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)} />
-                    <span>{label as string}</span>
-                  </label>
-                ))}
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm text-gray-700">Жёсткие/мягкие правила генерации</div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen((v) => !v)}
+                  className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  ⚙ Настройки
+                </button>
               </div>
+
+              {settingsOpen ? (
+                <div className="space-y-4 rounded-md border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                  <div>
+                    <div className="mb-2 font-medium text-gray-900">Жёсткие правила</div>
+                    <div className="space-y-2">
+                      {[
+                        [avoidTeacherConflicts, setAvoidTeacherConflicts, "Исключать конфликты преподавателей"],
+                        [avoidRoomConflicts, setAvoidRoomConflicts, "Исключать конфликты аудиторий"],
+                        [avoidGroupConflicts, setAvoidGroupConflicts, "Исключать конфликты групп"],
+                        [respectRoomTypes, setRespectRoomTypes, "Учитывать типы аудиторий (спортзал для физкультуры)"],
+                        [respectTeacherNorm, setRespectTeacherNorm, "Учитывать норму нагрузки преподавателя (не более max пар/нед.)"],
+                      ].map(([value, setter, label], i) => (
+                        <label key={i} className="flex items-center gap-2">
+                          <input type="checkbox" checked={value as boolean} onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)} />
+                          <span>{label as string}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 font-medium text-gray-900">Мягкие правила (можно ослабить при нехватке слотов)</div>
+                    <label className="block">
+                      <span className="mb-1 block text-xs text-gray-600">Максимум пар у группы в день</span>
+                      <input value={maxLessonsPerDay} onChange={(e) => setMaxLessonsPerDay(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                    </label>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">Не ставить преподавателя</span>
+                        <input value={forbiddenTeacher} onChange={(e) => setForbiddenTeacher(e.target.value)} placeholder="Фамилия/имя" className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">в день</span>
+                        <select value={forbiddenDay} onChange={(e) => setForbiddenDay(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                          <option value="">Не задано</option>
+                          <option value="MONDAY">Понедельник</option>
+                          <option value="TUESDAY">Вторник</option>
+                          <option value="WEDNESDAY">Среда</option>
+                          <option value="THURSDAY">Четверг</option>
+                          <option value="FRIDAY">Пятница</option>
+                          <option value="SATURDAY">Суббота</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">Предпочтение по дисциплине</span>
+                        <input value={subjectPreference} onChange={(e) => setSubjectPreference(e.target.value)} placeholder="Название содержит..." className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">время</span>
+                        <select value={subjectPreferenceTime} onChange={(e) => setSubjectPreferenceTime(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                          <option value="MORNING">Утро (1-2 пара)</option>
+                          <option value="AFTERNOON">После обеда (с 3 пары)</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
 
               <button
                 type="button"

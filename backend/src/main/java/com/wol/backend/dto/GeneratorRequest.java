@@ -20,6 +20,7 @@ public class GeneratorRequest {
     private boolean avoidRoomConflicts = true;
     private boolean avoidGroupConflicts = true;
     private boolean respectRoomTypes = true;
+    private boolean respectTeacherNorm = true;
     private Map<String, Object> constraints;
 
     public GeneratorRequest() {}
@@ -50,6 +51,7 @@ public class GeneratorRequest {
     public boolean avoidRoomConflicts() { return avoidRoomConflicts; }
     public boolean avoidGroupConflicts() { return avoidGroupConflicts; }
     public boolean respectRoomTypes() { return respectRoomTypes; }
+    public boolean respectTeacherNorm() { return respectTeacherNorm; }
     public Map<String, Object> constraints() { return constraints; }
 
     public String getFaculty() { return faculty; }
@@ -84,6 +86,8 @@ public class GeneratorRequest {
     public void setAvoidGroupConflicts(boolean avoidGroupConflicts) { this.avoidGroupConflicts = avoidGroupConflicts; }
     public boolean isRespectRoomTypes() { return respectRoomTypes; }
     public void setRespectRoomTypes(boolean respectRoomTypes) { this.respectRoomTypes = respectRoomTypes; }
+    public boolean isRespectTeacherNorm() { return respectTeacherNorm; }
+    public void setRespectTeacherNorm(boolean respectTeacherNorm) { this.respectTeacherNorm = respectTeacherNorm; }
     public Map<String, Object> getConstraints() { return constraints; }
     public void setConstraints(Map<String, Object> constraints) { this.constraints = constraints; }
 }

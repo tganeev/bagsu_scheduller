@@ -42,14 +42,14 @@ export default function PublicScheduleView({ weekStart, timeSlots, groups, entri
   }
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dragState = useRef({ active: false, x: 0, y: 0, left: 0, top: 0 });
+  const dragState = useRef({ active: false, x: 0, left: 0 });
   const [dragging, setDragging] = useState(false);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     const el = scrollRef.current;
     if (!el) return;
-    dragState.current = { active: true, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    dragState.current = { active: true, x: e.clientX, left: el.scrollLeft };
     setDragging(true);
     el.setPointerCapture(e.pointerId);
   };
@@ -59,7 +59,6 @@ export default function PublicScheduleView({ weekStart, timeSlots, groups, entri
     const ds = dragState.current;
     if (!ds.active || !el) return;
     el.scrollLeft = ds.left - (e.clientX - ds.x);
-    el.scrollTop = ds.top - (e.clientY - ds.y);
   };
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -74,7 +73,7 @@ export default function PublicScheduleView({ weekStart, timeSlots, groups, entri
   return (
     <div
       ref={scrollRef}
-      className={`overflow-auto max-h-[calc(100vh-260px)] ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+      className={`overflow-x-auto overflow-y-visible ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}

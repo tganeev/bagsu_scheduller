@@ -20,6 +20,7 @@ export interface GroupProgressSummary {
   planProfile: string | null;
   planEducationForm: string | null;
   planYear: number | null;
+  currentSemester: number;
   week: GroupProgressPeriod;
   semester: GroupProgressPeriod;
   year: GroupProgressPeriod;

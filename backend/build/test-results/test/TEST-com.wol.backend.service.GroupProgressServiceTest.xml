@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.GroupProgressServiceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T16:18:11.965Z" hostname="kk-c6.ufa.21-school.ru" time="0.066">
+<testsuite name="com.wol.backend.service.GroupProgressServiceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T16:26:07.405Z" hostname="kk-c6.ufa.21-school.ru" time="0.07">
   <properties/>
-  <testcase name="rejectsPromotionWhenYearPlanIsBelowThreshold()" classname="com.wol.backend.service.GroupProgressServiceTest" time="0.017"/>
-  <testcase name="calculatesPlanFactAndPromotesWhenYearPlanIsComplete()" classname="com.wol.backend.service.GroupProgressServiceTest" time="0.013"/>
+  <testcase name="rejectsPromotionWhenYearPlanIsBelowThreshold()" classname="com.wol.backend.service.GroupProgressServiceTest" time="0.018"/>
+  <testcase name="calculatesPlanFactAndPromotesWhenYearPlanIsComplete()" classname="com.wol.backend.service.GroupProgressServiceTest" time="0.015"/>
   <testcase name="deletesGroupWithScheduleEntriesAndReports()" classname="com.wol.backend.service.GroupProgressServiceTest" time="0.031"/>
-  <system-out><![CDATA[2026-12-11T21:18:11.967+05:00  INFO 3759871 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T21:18:11.968+05:00  INFO 3759871 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
-2026-12-11T21:18:11.968+05:00  INFO 3759871 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T21:18:11.969+05:00  INFO 3759871 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
+  <system-out><![CDATA[2026-12-11T21:26:07.407+05:00  INFO 3763534 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T21:26:07.408+05:00  INFO 3763534 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
+2026-12-11T21:26:07.408+05:00  INFO 3763534 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T21:26:07.409+05:00  INFO 3763534 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

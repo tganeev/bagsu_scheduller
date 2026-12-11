@@ -167,6 +167,7 @@ public class GroupProgressService {
         return new GroupProgressResponse.Summary(
                 group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(), group.getEducationLevel(),
                 plan.planId(), plan.code(), plan.name(), plan.profile(), plan.educationForm(), plan.year(),
+                currentSemester(safeCourse(group.getCourse()), today),
                 computation.week(), computation.semester(), computation.year(), computation.total(),
                 canPromote(plan, computation.year()));
     }
@@ -177,6 +178,7 @@ public class GroupProgressService {
         return new GroupProgressResponse.Detail(
                 group.getId(), group.getName(), group.getFaculty(), group.getCourse(), group.getStudyForm(), group.getEducationLevel(),
                 plan.planId(), plan.code(), plan.name(), plan.profile(), plan.educationForm(), plan.year(),
+                currentSemester(safeCourse(group.getCourse()), today),
                 computation.week(), computation.semester(), computation.year(), computation.total(),
                 canPromote(plan, computation.year()), computation.items());
     }

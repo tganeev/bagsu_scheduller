@@ -8,7 +8,8 @@ import type { WorkloadItem } from "@/types/admin";
 export default function WorkloadPage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["admin", "workload"], queryFn: adminApi.getWorkload });
-  const [editing, setEditing] = useState<Record<string, string>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string>("");
   const [notice, setNotice] = useState("");
 
   const mutation = useMutation({
@@ -16,6 +17,7 @@ export default function WorkloadPage() {
       adminApi.updateWorkloadNorm(teacherId, maxPairsPerWeek),
     onSuccess: async () => {
       setNotice("Норма нагрузки сохранена.");
+      setEditingId(null);
       await queryClient.invalidateQueries({ queryKey: ["admin", "workload"] });
     },
     onError: (error) => {
@@ -26,9 +28,14 @@ export default function WorkloadPage() {
   const data = query.data ?? [];
   const overloaded = data.filter((item) => item.weeklyAverage > item.maxPairsPerWeek);
 
+  const startEdit = (item: WorkloadItem) => {
+    setNotice("");
+    setEditingId(item.teacherId);
+    setDraft(String(item.maxPairsPerWeek));
+  };
+
   const save = (item: WorkloadItem) => {
-    const raw = editing[item.teacherId] ?? String(item.maxPairsPerWeek);
-    const value = Number(raw);
+    const value = Number(draft);
     if (!Number.isFinite(value) || value < 1 || value > 60) {
       setNotice("Норма должна быть числом от 1 до 60.");
       return;
@@ -53,7 +60,7 @@ export default function WorkloadPage() {
 
         {overloaded.length > 0 ? (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Перегружено преподавателей: {overloaded.length}. Показаны строки с превышением средней недельной нагрузки.
+            Перегружено преподавателей: {overloaded.length}.
           </div>
         ) : null}
 
@@ -79,7 +86,7 @@ export default function WorkloadPage() {
               ) : data.length === 0 ? (
                 <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-500">Нет данных о нагрузке</td></tr>
               ) : data.map((item) => {
-                const value = editing[item.teacherId] ?? String(item.maxPairsPerWeek);
+                const isEditing = editingId === item.teacherId;
                 const isOver = item.weeklyAverage > item.maxPairsPerWeek;
                 return (
                   <tr key={item.teacherId} className={isOver ? "bg-red-50/40" : "hover:bg-gray-50"}>
@@ -89,14 +96,18 @@ export default function WorkloadPage() {
                     <td className="px-4 py-3 text-gray-700">{item.weeklyAverage.toFixed(2)}</td>
                     <td className="px-4 py-3 text-gray-700">{item.lecturePairs} / {item.practicePairs} / {item.labPairs}</td>
                     <td className="px-4 py-3">
-                      <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={value}
-                        onChange={(event) => setEditing((prev) => ({ ...prev, [item.teacherId]: event.target.value }))}
-                        className="w-24 rounded-md border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
-                      />
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={draft}
+                          onChange={(event) => setDraft(event.target.value)}
+                          className="w-24 rounded-md border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
+                        />
+                      ) : (
+                        <span className="text-gray-700">{item.maxPairsPerWeek}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {isOver ? (
@@ -106,14 +117,36 @@ export default function WorkloadPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => save(item)}
-                        disabled={mutation.isPending}
-                        className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                      >
-                        Сохранить
-                      </button>
+                      {isEditing ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => save(item)}
+                            disabled={mutation.isPending}
+                            title="Сохранить"
+                            className="rounded-md border border-green-300 bg-green-50 px-2 py-1.5 text-green-700 hover:bg-green-100 disabled:opacity-50"
+                          >
+                            💾
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setEditingId(null); setNotice(""); }}
+                            title="Отмена"
+                            className="rounded-md border border-gray-300 px-2 py-1.5 text-gray-600 hover:bg-gray-50"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(item)}
+                          title="Редактировать норму"
+                          className="rounded-md border border-gray-300 px-2 py-1.5 text-gray-700 hover:bg-gray-50"
+                        >
+                          ✏️
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
