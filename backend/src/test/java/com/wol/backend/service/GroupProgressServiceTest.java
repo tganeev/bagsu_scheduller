@@ -76,6 +76,22 @@ class GroupProgressServiceTest {
     }
 
     @Test
+    void deletesGroupWithScheduleEntriesAndReports() {
+        CurriculumPlan plan = plan("Направление удаления");
+        Subject subject = subject("Дисциплина удаления");
+        TimeSlot slot = timeSlot(21);
+        Group group = group("УДЛ-21-1", 2, plan);
+        ScheduleEntry entry = entry(group, subject, slot, LocalDate.now());
+        report(entry, 2);
+
+        service.delete(group.getId());
+
+        assertThat(groupRepository.findById(group.getId())).isEmpty();
+        assertThat(scheduleEntryRepository.findByGroupId(group.getId())).isEmpty();
+        assertThat(teacherReportRepository.findByScheduleEntryIdIn(java.util.List.of(entry.getId()))).isEmpty();
+    }
+
+    @Test
     void rejectsPromotionWhenYearPlanIsBelowThreshold() {
         CurriculumPlan plan = planWithHours("Направление с большим планом", 100);
         Subject subject = subject("Дисциплина с большим планом");

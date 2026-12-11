@@ -200,8 +200,8 @@ public class ReferenceScheduleImporter {
             group.setName(name);
             group.setFaculty(facultyFor(name));
             group.setCourse(courseFor(name));
-            group.setStudyForm("Очная");
-            group.setEducationLevel("BACHELOR");
+            group.setStudyForm(studyFormFor(name));
+            group.setEducationLevel(educationLevelFor(name));
             return groupRepository.save(group);
         });
     }
@@ -282,6 +282,11 @@ public class ReferenceScheduleImporter {
         if (value.startsWith("ОЮБ")) return "Юридический факультет";
         if (value.startsWith("ОЭБ")) return "Экономический факультет";
         if (value.startsWith("ОБГ")) return "Факультет государственного управления";
+        if (value.contains("Ю")) return "Юридический факультет";
+        if (value.startsWith("ОГБ") || value.startsWith("ЗМ") || value.startsWith("ЗЭ")
+                || value.startsWith("ОЭГ")) {
+            return "Факультет государственного и муниципального управления и экономики";
+        }
         return "Общий факультет";
     }
 
@@ -294,6 +299,25 @@ public class ReferenceScheduleImporter {
             }
         }
         return 1;
+    }
+
+    private String studyFormFor(String group) {
+        String value = group == null ? "" : group.toUpperCase(Locale.ROOT);
+        if (value.startsWith("З")) return "Заочная";
+        if (value.startsWith("ОЗ") || value.startsWith("В")) return "Очно-заочная";
+        return "Очная";
+    }
+
+    private String educationLevelFor(String group) {
+        String value = group == null ? "" : group.toLowerCase(Locale.ROOT);
+        for (String part : value.split("-")) {
+            String letters = part.replaceAll("[^a-zа-я]", "");
+            if (letters.isEmpty()) continue;
+            if (letters.endsWith("м")) return "MASTER";
+            if (letters.endsWith("б")) return "BACHELOR";
+            if (letters.endsWith("с")) return "SPECIALIST";
+        }
+        return "BACHELOR";
     }
 
     private boolean isGym(String room) {

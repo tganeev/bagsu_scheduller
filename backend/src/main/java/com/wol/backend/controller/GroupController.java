@@ -3,6 +3,7 @@ package com.wol.backend.controller;
 import com.wol.backend.entity.Group;
 import com.wol.backend.exception.NotFoundException;
 import com.wol.backend.repository.GroupRepository;
+import com.wol.backend.service.GroupDeletionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +24,11 @@ import java.util.UUID;
 public class GroupController {
 
     private final GroupRepository groupRepository;
+    private final GroupDeletionService groupDeletionService;
 
-    public GroupController(GroupRepository groupRepository) {
+    public GroupController(GroupRepository groupRepository, GroupDeletionService groupDeletionService) {
         this.groupRepository = groupRepository;
+        this.groupDeletionService = groupDeletionService;
     }
 
     @GetMapping
@@ -68,6 +71,6 @@ public class GroupController {
         if (!groupRepository.existsById(id)) {
             throw new NotFoundException("Group not found");
         }
-        groupRepository.deleteById(id);
+        groupDeletionService.delete(id);
     }
 }

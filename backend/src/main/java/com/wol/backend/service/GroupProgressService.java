@@ -37,17 +37,20 @@ public class GroupProgressService {
     private final CurriculumRepository curriculumRepository;
     private final ScheduleEntryRepository scheduleEntryRepository;
     private final TeacherReportRepository teacherReportRepository;
+    private final GroupDeletionService groupDeletionService;
 
     public GroupProgressService(GroupRepository groupRepository,
                                 CurriculumPlanRepository curriculumPlanRepository,
                                 CurriculumRepository curriculumRepository,
                                 ScheduleEntryRepository scheduleEntryRepository,
-                                TeacherReportRepository teacherReportRepository) {
+                                TeacherReportRepository teacherReportRepository,
+                                GroupDeletionService groupDeletionService) {
         this.groupRepository = groupRepository;
         this.curriculumPlanRepository = curriculumPlanRepository;
         this.curriculumRepository = curriculumRepository;
         this.scheduleEntryRepository = scheduleEntryRepository;
         this.teacherReportRepository = teacherReportRepository;
+        this.groupDeletionService = groupDeletionService;
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +89,7 @@ public class GroupProgressService {
 
     @Transactional
     public void delete(UUID id) {
-        groupRepository.delete(find(id));
+        groupDeletionService.delete(id);
     }
 
     @Transactional

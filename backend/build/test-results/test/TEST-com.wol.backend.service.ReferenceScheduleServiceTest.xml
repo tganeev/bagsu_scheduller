@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.ReferenceScheduleServiceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:08:27.588Z" hostname="kk-c6.ufa.21-school.ru" time="0.011">
+<testsuite name="com.wol.backend.service.ReferenceScheduleServiceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T12:20:31.118Z" hostname="kk-c6.ufa.21-school.ru" time="0.01">
   <properties/>
   <testcase name="teacherKeyNormalizesInitials()" classname="com.wol.backend.service.ReferenceScheduleServiceTest" time="0.001"/>
-  <testcase name="loadsReferenceScheduleAndExtractsPatterns()" classname="com.wol.backend.service.ReferenceScheduleServiceTest" time="0.01"/>
+  <testcase name="loadsReferenceScheduleAndExtractsPatterns()" classname="com.wol.backend.service.ReferenceScheduleServiceTest" time="0.009"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
