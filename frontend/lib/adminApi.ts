@@ -47,6 +47,11 @@ async function bulkDelete(endpoint: string, ids: string[]): Promise<BulkDeleteRe
 export const adminApi = {
   getDashboard: () => fetchApi<DashboardStats>("/admin/dashboard-stats"),
   getWorkload: () => fetchApi<WorkloadItem[]>("/admin/workload"),
+  updateWorkloadNorm: (teacherId: string, maxPairsPerWeek: number) =>
+    fetchApi<WorkloadItem>(`/admin/workload/${teacherId}`, {
+      method: "PUT",
+      body: JSON.stringify({ maxPairsPerWeek }),
+    }),
   getCurriculum: (groupId: string) =>
     fetchApi<CurriculumResponse>(`/admin/curriculum/${groupId}`),
   createCurriculum: (payload: CurriculumPayload) =>

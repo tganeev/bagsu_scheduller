@@ -40,6 +40,8 @@ export interface WorkloadItem {
   lecturePairs: number;
   practicePairs: number;
   labPairs: number;
+  maxPairsPerWeek: number;
+  overloadPairs: number;
 }
 
 export interface CurriculumItem {

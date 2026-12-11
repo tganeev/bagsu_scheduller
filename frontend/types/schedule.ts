@@ -8,6 +8,7 @@ export interface Teacher {
   firstName: string;
   middleName?: string | null;
   department: string;
+  maxPairsPerWeek?: number | null;
 }
 
 export interface Group {

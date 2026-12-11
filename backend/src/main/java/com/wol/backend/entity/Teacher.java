@@ -19,6 +19,7 @@ public class Teacher {
     private String firstName;
     private String middleName;
     private String department;
+    private Integer maxPairsPerWeek = 10;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -30,4 +31,6 @@ public class Teacher {
     public void setMiddleName(String middleName) { this.middleName = middleName; }
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+    public Integer getMaxPairsPerWeek() { return maxPairsPerWeek; }
+    public void setMaxPairsPerWeek(Integer maxPairsPerWeek) { this.maxPairsPerWeek = maxPairsPerWeek; }
 }

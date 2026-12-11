@@ -6,6 +6,7 @@ import com.wol.backend.dto.CurriculumRequest;
 import com.wol.backend.dto.CurriculumResponse;
 import com.wol.backend.dto.DashboardStatsResponse;
 import com.wol.backend.dto.WorkloadItem;
+import com.wol.backend.dto.WorkloadNormRequest;
 import com.wol.backend.service.AdminService;
 import com.wol.backend.service.ReferenceScheduleImporter;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,11 @@ public class AdminController {
     @GetMapping("/workload")
     public List<WorkloadItem> getWorkload() {
         return adminService.getWorkload();
+    }
+
+    @PutMapping("/workload/{teacherId}")
+    public WorkloadItem updateWorkloadNorm(@PathVariable UUID teacherId, @RequestBody WorkloadNormRequest request) {
+        return adminService.updateWorkloadNorm(teacherId, request.maxPairsPerWeek());
     }
 
     @GetMapping("/curriculum/{groupId}")

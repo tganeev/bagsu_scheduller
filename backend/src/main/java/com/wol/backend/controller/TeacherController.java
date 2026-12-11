@@ -53,6 +53,7 @@ public class TeacherController {
         existing.setFirstName(teacher.getFirstName());
         existing.setMiddleName(teacher.getMiddleName());
         existing.setDepartment(teacher.getDepartment());
+        existing.setMaxPairsPerWeek(teacher.getMaxPairsPerWeek());
         return teacherRepository.save(existing);
     }
 

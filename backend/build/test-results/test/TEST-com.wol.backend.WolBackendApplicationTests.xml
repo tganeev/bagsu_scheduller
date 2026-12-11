@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.WolBackendApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:38:37.136Z" hostname="kk-c6.ufa.21-school.ru" time="1.046">
+<testsuite name="com.wol.backend.WolBackendApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T16:18:10.350Z" hostname="kk-c6.ufa.21-school.ru" time="1.094">
   <properties/>
   <testcase name="contextLoads()" classname="com.wol.backend.WolBackendApplicationTests" time="0.003"/>
-  <system-out><![CDATA[2026-12-11T20:38:37.137+05:00  INFO 3747272 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T20:38:37.138+05:00  INFO 3747272 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
-2026-12-11T20:38:37.139+05:00  INFO 3747272 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-11T20:38:37.139+05:00  INFO 3747272 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
+  <system-out><![CDATA[2026-12-11T21:18:10.351+05:00  INFO 3759871 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T21:18:10.352+05:00  INFO 3759871 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
+2026-12-11T21:18:10.352+05:00  INFO 3759871 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.WolBackendApplicationTests]: WolBackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T21:18:10.353+05:00  INFO 3759871 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.WolBackendApplicationTests
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -16,17 +16,17 @@
 
  :: Spring Boot ::                (v4.1.2)
 
-2026-12-11T20:38:37.153+05:00  INFO 3747272 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Starting WolBackendApplicationTests using Java 21.0.6 with PID 3747272 (started by kindlyfr in /opt/goinfre/kindlyfr/Projects/bagsu_scheduller/backend)
-2026-12-11T20:38:37.154+05:00  INFO 3747272 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : No active profile set, falling back to 1 default profile: "default"
-2026-12-11T20:38:37.291+05:00  INFO 3747272 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2026-12-11T20:38:37.307+05:00  INFO 3747272 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 14 ms. Found 18 JPA repository interfaces.
-2026-12-11T20:38:37.374+05:00  INFO 3747272 --- [    Test worker] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
-2026-12-11T20:38:37.389+05:00  INFO 3747272 --- [    Test worker] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2026-12-11T20:38:37.390+05:00  INFO 3747272 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
-2026-12-11T20:38:37.391+05:00  INFO 3747272 --- [    Test worker] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection conn10: url=jdbc:h2:mem:testdb user=SA
-2026-12-11T20:38:37.391+05:00  INFO 3747272 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
-2026-12-11T20:38:37.392+05:00  WARN 3747272 --- [    Test worker] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2026-12-11T20:38:37.392+05:00  INFO 3747272 --- [    Test worker] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+2026-12-11T21:18:10.365+05:00  INFO 3759871 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Starting WolBackendApplicationTests using Java 21.0.6 with PID 3759871 (started by kindlyfr in /opt/goinfre/kindlyfr/Projects/bagsu_scheduller/backend)
+2026-12-11T21:18:10.365+05:00  INFO 3759871 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : No active profile set, falling back to 1 default profile: "default"
+2026-12-11T21:18:10.448+05:00  INFO 3759871 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-11T21:18:10.461+05:00  INFO 3759871 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 11 ms. Found 18 JPA repository interfaces.
+2026-12-11T21:18:10.525+05:00  INFO 3759871 --- [    Test worker] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-11T21:18:10.540+05:00  INFO 3759871 --- [    Test worker] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-11T21:18:10.540+05:00  INFO 3759871 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-11T21:18:10.542+05:00  INFO 3759871 --- [    Test worker] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection conn10: url=jdbc:h2:mem:testdb user=SA
+2026-12-11T21:18:10.542+05:00  INFO 3759871 --- [    Test worker] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-11T21:18:10.542+05:00  WARN 3759871 --- [    Test worker] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-11T21:18:10.543+05:00  INFO 3759871 --- [    Test worker] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
 	Database JDBC URL [jdbc:h2:mem:testdb]
 	Database driver: H2 JDBC Driver
 	Database dialect: H2Dialect
@@ -38,12 +38,12 @@
 	Pool: DataSourceConnectionProvider
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2026-12-11T20:38:37.558+05:00  INFO 3747272 --- [    Test worker] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2026-12-11T20:38:37.593+05:00  INFO 3747272 --- [    Test worker] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2026-12-11T20:38:37.769+05:00  WARN 3747272 --- [    Test worker] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2026-12-11T20:38:37.775+05:00  INFO 3747272 --- [    Test worker] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userService
-2026-12-11T20:38:37.873+05:00  INFO 3747272 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Started WolBackendApplicationTests in 0.731 seconds (process running for 7.439)
-2026-12-11T20:38:38.172+05:00  INFO 3747272 --- [    Test worker] c.w.b.config.DirectoryDataInitializer    : Directory init: groups=26, teachers=26, rooms=22, timeSlots=7
+2026-12-11T21:18:10.737+05:00  INFO 3759871 --- [    Test worker] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-11T21:18:10.773+05:00  INFO 3759871 --- [    Test worker] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T21:18:10.975+05:00  WARN 3759871 --- [    Test worker] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-11T21:18:10.982+05:00  INFO 3759871 --- [    Test worker] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userService
+2026-12-11T21:18:11.106+05:00  INFO 3759871 --- [    Test worker] c.w.backend.WolBackendApplicationTests   : Started WolBackendApplicationTests in 0.749 seconds (process running for 7.669)
+2026-12-11T21:18:11.218+05:00  INFO 3759871 --- [    Test worker] c.w.b.config.DirectoryDataInitializer    : Directory init: groups=26, teachers=26, rooms=22, timeSlots=7
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

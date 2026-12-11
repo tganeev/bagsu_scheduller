@@ -137,9 +137,38 @@ public class ScheduleGeneratorService {
         List<String> unplacedConstraints = new ArrayList<>();
 
         Map<String, List<Teacher>> taskTeachers = buildTaskTeacherMap(curricula, teachers);
-        List<Task> tasks = buildTasks(curricula);
-        tasks.sort(Comparator.comparing((Task t) -> t.lessonType() == LessonType.LECTURE ? 0 : 1)
-                .thenComparing(t -> t.subject().getName()));
+        List<Task> tasks = buildTasks(curricula, days.size());
+        java.util.Random random = new java.util.Random(System.nanoTime());
+        Map<Boolean, List<Task>> byType = new java.util.HashMap<>();
+        for (Task task : tasks) byType.computeIfAbsent(task.lessonType() == LessonType.LECTURE, k -> new ArrayList<>()).add(task);
+        List<Task> lectures = byType.getOrDefault(true, new ArrayList<>());
+        List<Task> practices = byType.getOrDefault(false, new ArrayList<>());
+        java.util.Collections.shuffle(lectures, random);
+        java.util.Collections.shuffle(practices, random);
+        if (referenceScheduleService.hasReferenceData()) {
+            lectures.sort(Comparator.comparing((Task t) -> t.subject().getName()).thenComparing(t -> t.group().getName()));
+            practices.sort(Comparator.comparing((Task t) -> t.subject().getName()).thenComparing(t -> t.group().getName()));
+            java.util.Collections.shuffle(lectures.subList(0, lectures.size()), random);
+            java.util.Collections.shuffle(practices.subList(0, practices.size()), random);
+        }
+        tasks = new ArrayList<>(lectures.size() + practices.size());
+        tasks.addAll(lectures);
+        tasks.addAll(practices);
+
+        int maxPerGroup = Math.max(1, days.size() * slots.size());
+        Map<UUID, Integer> plannedPerGroup = new HashMap<>();
+        List<Task> limitedTasks = new ArrayList<>();
+        List<String> overflow = new ArrayList<>();
+        for (Task task : tasks) {
+            int count = plannedPerGroup.getOrDefault(task.group().getId(), 0);
+            if (count >= maxPerGroup) {
+                overflow.add(task.subject().getName() + " (" + task.group().getName() + ", " + task.lessonType() + ")");
+                continue;
+            }
+            plannedPerGroup.put(task.group().getId(), count + 1);
+            limitedTasks.add(task);
+        }
+        tasks = limitedTasks;
 
         Set<String> busyTeacher = new HashSet<>();
         Set<String> busyRoom = new HashSet<>();
@@ -180,12 +209,17 @@ public class ScheduleGeneratorService {
             entry.setVersion(version);
         }
         scheduleEntryRepository.saveAll(generated);
+        List<String> unplacedAll = new ArrayList<>(overflow);
+        unplacedAll.addAll(unplaced);
         String message = "✅ Расписание сгенерировано в версии «" + version.getName() + "». Пар: " + generated.size()
                 + ". Жестких конфликтов: 0. Учтено пожеланий: " + appliedConstraints.size() + ".";
         if (!unplacedConstraints.isEmpty()) {
             message += " Учтено не всех пожеланий: " + unplacedConstraints.size() + ".";
         }
-        return new GeneratorResult(generated.size(), 0, unplaced.size(), unplaced, message,
+        if (!overflow.isEmpty()) {
+            message += " Часть пар не запланирована: превышена вместимость периода (дни×слоты).";
+        }
+        return new GeneratorResult(generated.size(), 0, unplacedAll.size(), unplacedAll, message,
                 appliedConstraints, unplacedConstraints, version.getId(), version.getName());
     }
 
@@ -234,12 +268,13 @@ public class ScheduleGeneratorService {
         return value == null ? 0 : Math.max(0, value);
     }
 
-    private List<Task> buildTasks(List<CurriculumEntry> curricula) {
+    private List<Task> buildTasks(List<CurriculumEntry> curricula, int workingDays) {
         List<Task> tasks = new ArrayList<>();
+        int weeks = Math.max(1, (int) Math.ceil(workingDays / 6.0));
         for (CurriculumEntry c : curricula) {
-            int lecturePairs = hoursToPairs(c.getLectureHours());
-            int practicePairs = hoursToPairs(c.getPracticeHours());
-            int totalPairs = hoursToPairs(c.getTotalHours());
+            int lecturePairs = hoursToPairsForPeriod(c.getLectureHours(), weeks);
+            int practicePairs = hoursToPairsForPeriod(c.getPracticeHours(), weeks);
+            int totalPairs = hoursToPairsForPeriod(c.getTotalHours(), weeks);
             int remaining = Math.max(0, totalPairs - lecturePairs - practicePairs);
             for (int i = 0; i < lecturePairs; i++) tasks.add(new Task(c.getGroup(), c.getSubject(), LessonType.LECTURE));
             for (int i = 0; i < practicePairs; i++) tasks.add(new Task(c.getGroup(), c.getSubject(), LessonType.PRACTICE));
@@ -248,9 +283,13 @@ public class ScheduleGeneratorService {
         return tasks;
     }
 
-    private int hoursToPairs(Integer hours) {
+    private int hoursToPairsForPeriod(Integer hours, int weeks) {
         if (hours == null || hours <= 0) return 0;
-        return Math.max(1, (int) Math.ceil(hours / 2.0 / 8.0)); // weekly draft approximation: semester hours spread to ~8 weeks
+        // Учебные часы обычно академические (45 мин), пара = 2 академических часа.
+        double pairsPerWeek = (hours / 2.0) / 16.0; // 16 учебных недель в семестре
+        double total = pairsPerWeek * weeks;
+        if (total < 0.2) return 0;
+        return Math.max(1, (int) Math.ceil(total));
     }
 
     private Map<String, List<Teacher>> buildTaskTeacherMap(List<CurriculumEntry> curricula, List<Teacher> teachers) {
@@ -390,14 +429,24 @@ public class ScheduleGeneratorService {
                                    boolean relaxSoft, Set<String> busyTeacher, Set<String> busyRoom,
                                    Set<String> busyGroup, Map<String, Integer> groupDayCount,
                                    Map<String, Set<Integer>> teacherDaySlots, List<ScheduleEntry> generated) {
-        List<Teacher> candidates = taskTeachers.getOrDefault(
-                taskTeacherKey(task.group().getId(), task.subject().getId()), allTeachers);
-        List<Room> orderedRooms = orderRooms(task, rooms);
-        for (LocalDate day : orderDays(days, task)) {
+        java.util.Random random = new java.util.Random(System.nanoTime());
+        List<Teacher> candidates = new ArrayList<>(taskTeachers.getOrDefault(
+                taskTeacherKey(task.group().getId(), task.subject().getId()), allTeachers));
+        java.util.Collections.shuffle(candidates, random);
+        candidates.sort(Comparator.comparingInt((Teacher t) -> teacherLoad(t, busyTeacher)));
+        List<Room> orderedRooms = orderRooms(task, rooms, random);
+        List<LocalDate> shuffledDays = new ArrayList<>(days);
+        java.util.Collections.shuffle(shuffledDays, random);
+        List<LocalDate> orderedDays = orderDays(shuffledDays, task);
+        for (LocalDate day : orderedDays) {
             if (violatesMaxLessonsPerDay(task, day, constraints, relaxSoft, groupDayCount)) continue;
             for (Teacher teacher : candidates) {
                 if (violatesAvoidTeacherOnDay(teacher, day, constraints, relaxSoft)) continue;
-                for (TimeSlot slot : orderSlots(slots, task, teacher, day, teacherDaySlots, relaxSoft)) {
+                if (teacherWeeklyOverloaded(teacher, busyTeacher, days, 10)) continue;
+                List<TimeSlot> shuffledSlots = new ArrayList<>(slots);
+                java.util.Collections.shuffle(shuffledSlots, random);
+                List<TimeSlot> orderedSlots = orderSlots(shuffledSlots, task, teacher, day, teacherDaySlots, relaxSoft);
+                for (TimeSlot slot : orderedSlots) {
                     String slotKey = day + "|" + slot.getId();
                     if (avoidGroup && busyGroup.contains(slotKey + "|" + task.group().getId())) continue;
                     if (violatesSubjectTimePreference(task, slot, constraints, relaxSoft)) continue;
@@ -466,8 +515,7 @@ public class ScheduleGeneratorService {
         if (preferred.isEmpty()) return days;
         return days.stream()
                 .sorted(Comparator
-                        .comparingInt((LocalDate day) -> preferred.contains(day.getDayOfWeek()) ? 0 : 1)
-                        .thenComparing(LocalDate::toString))
+                        .comparingInt((LocalDate day) -> preferred.contains(day.getDayOfWeek()) ? 0 : 1))
                 .toList();
     }
 
@@ -488,20 +536,20 @@ public class ScheduleGeneratorService {
                         .thenComparingInt((TimeSlot slot) -> {
                             int pair = slot.getPairNumber() == null ? 0 : slot.getPairNumber();
                             return taken.contains(pair - 1) || taken.contains(pair + 1) ? 0 : 1;
-                        })
-                        .thenComparingInt(slot -> slot.getPairNumber() == null ? 0 : slot.getPairNumber()))
+                        }))
                 .toList();
     }
 
-    private List<Room> orderRooms(Task task, List<Room> rooms) {
+    private List<Room> orderRooms(Task task, List<Room> rooms, java.util.Random random) {
         boolean sport = isSportSubject(task.subject());
-        return rooms.stream()
-                .sorted(Comparator.comparingInt(room -> {
-                    boolean gym = isGym(room);
-                    if (sport) return gym ? 0 : 1;
-                    return gym ? 1 : 0;
-                }))
-                .toList();
+        List<Room> shuffled = new ArrayList<>(rooms);
+        java.util.Collections.shuffle(shuffled, random);
+        shuffled.sort(Comparator.comparingInt(room -> {
+            boolean gym = isGym(room);
+            if (sport) return gym ? 0 : 1;
+            return gym ? 1 : 0;
+        }));
+        return shuffled;
     }
 
     private boolean isSportSubject(Subject subject) {
@@ -513,6 +561,28 @@ public class ScheduleGeneratorService {
         String value = ((room.getNumber() == null ? "" : room.getNumber()) + " "
                 + (room.getBuilding() == null ? "" : room.getBuilding())).toLowerCase();
         return value.contains("спорт") || value.contains("зал");
+    }
+
+    private int teacherLoad(Teacher teacher, Set<String> busyTeacher) {
+        String suffix = "|" + teacher.getId();
+        int count = 0;
+        for (String key : busyTeacher) {
+            if (key.endsWith(suffix)) count++;
+        }
+        return count;
+    }
+
+    private boolean teacherWeeklyOverloaded(Teacher teacher, Set<String> busyTeacher, List<LocalDate> days, int defaultMax) {
+        int max = teacher.getMaxPairsPerWeek() == null || teacher.getMaxPairsPerWeek() <= 0 ? defaultMax : teacher.getMaxPairsPerWeek();
+        String suffix = "|" + teacher.getId();
+        int count = 0;
+        for (String key : busyTeacher) {
+            if (key.endsWith(suffix)) count++;
+        }
+        // если период меньше недели, масштабируем норму пропорционально рабочим дням (6-дневная учебная неделя)
+        double scale = Math.min(1.0, Math.max(0.2, days.size() / 6.0));
+        int limit = Math.max(1, (int) Math.ceil(max * scale));
+        return count >= limit;
     }
 
     private boolean violatesMaxLessonsPerDay(Task task, LocalDate day, Map<String, Object> constraints,

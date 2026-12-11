@@ -10,5 +10,7 @@ public record WorkloadItem(
         double weeklyAverage,
         long lecturePairs,
         long practicePairs,
-        long labPairs
+        long labPairs,
+        int maxPairsPerWeek,
+        long overloadPairs
 ) {}

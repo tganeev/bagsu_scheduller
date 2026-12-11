@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @Service
 public class AdminService {
 
-    private static final int WEEKLY_PAIR_LIMIT = 20;
+    private static final int WEEKLY_PAIR_LIMIT = 10;
 
     private final GroupRepository groupRepository;
     private final TeacherRepository teacherRepository;
@@ -111,12 +111,17 @@ public class AdminService {
         deficits.sort(Comparator.comparingInt(DashboardStatsResponse.CurriculumDeficit::deficit).reversed());
 
         List<DashboardStatsResponse.TeacherOverload> overloaded = teacherPairs.entrySet().stream()
-                .filter(entry -> entry.getValue() > WEEKLY_PAIR_LIMIT)
                 .map(entry -> {
                     Teacher teacher = teacherRepository.findById(entry.getKey()).orElse(null);
+                    int limit = normFor(teacher);
+                    return Map.entry(entry, limit);
+                })
+                .filter(entry -> entry.getKey().getValue() > entry.getValue())
+                .map(entry -> {
+                    Teacher teacher = teacherRepository.findById(entry.getKey().getKey()).orElse(null);
                     String name = teacher == null ? "—" : fullName(teacher);
                     return new DashboardStatsResponse.TeacherOverload(
-                            entry.getKey(), name, entry.getValue(), WEEKLY_PAIR_LIMIT);
+                            entry.getKey().getKey(), name, entry.getKey().getValue(), entry.getValue());
                 })
                 .sorted(Comparator.comparingLong(DashboardStatsResponse.TeacherOverload::pairs).reversed())
                 .toList();
@@ -165,6 +170,8 @@ public class AdminService {
                             .distinct()
                             .count();
                     double average = weeks == 0 ? 0 : Math.round((double) total / weeks * 100.0) / 100.0;
+                    int norm = normFor(teacher);
+                    long overload = Math.max(0, Math.round(average) - norm);
                     return new WorkloadItem(
                             teacher.getId(),
                             fullName(teacher),
@@ -173,11 +180,32 @@ public class AdminService {
                             average,
                             lecture,
                             practice,
-                            lab
+                            lab,
+                            norm,
+                            overload
                     );
                 })
                 .sorted(Comparator.comparingLong(WorkloadItem::totalPairs).reversed())
                 .toList();
+    }
+
+    @Transactional
+    public WorkloadItem updateWorkloadNorm(UUID teacherId, Integer maxPairsPerWeek) {
+        Teacher teacher = teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new NotFoundException("Teacher not found"));
+        if (maxPairsPerWeek == null || maxPairsPerWeek < 1 || maxPairsPerWeek > 60) {
+            throw new IllegalArgumentException("Норма нагрузки должна быть от 1 до 60 пар в неделю");
+        }
+        teacher.setMaxPairsPerWeek(maxPairsPerWeek);
+        teacherRepository.save(teacher);
+        return getWorkload().stream().filter(item -> item.teacherId().equals(teacherId)).findFirst().orElseThrow();
+    }
+
+    private int normFor(Teacher teacher) {
+        if (teacher == null || teacher.getMaxPairsPerWeek() == null || teacher.getMaxPairsPerWeek() <= 0) {
+            return WEEKLY_PAIR_LIMIT;
+        }
+        return teacher.getMaxPairsPerWeek();
     }
 
     @Transactional(readOnly = true)

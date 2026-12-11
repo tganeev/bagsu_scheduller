@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import type { Group, ScheduleEntry, TimeSlot } from "@/types/schedule";
 import { LESSON_TYPE_LABEL } from "@/types/schedule";
 import { formatTimeRange, getWeekDates, WEEK_DAYS } from "@/lib/date";
@@ -40,8 +41,49 @@ export default function PublicScheduleView({ weekStart, timeSlots, groups, entri
     entriesByKey.set(key, bucket);
   }
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragState = useRef({ active: false, x: 0, y: 0, left: 0, top: 0 });
+  const [dragging, setDragging] = useState(false);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    dragState.current = { active: true, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    setDragging(true);
+    el.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    const ds = dragState.current;
+    if (!ds.active || !el) return;
+    el.scrollLeft = ds.left - (e.clientX - ds.x);
+    el.scrollTop = ds.top - (e.clientY - ds.y);
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragState.current.active) return;
+    dragState.current.active = false;
+    setDragging(false);
+    if (scrollRef.current?.hasPointerCapture(e.pointerId)) {
+      scrollRef.current.releasePointerCapture(e.pointerId);
+    }
+  };
+
   return (
-    <div className="overflow-x-auto">
+    <div
+      ref={scrollRef}
+      className={`overflow-auto max-h-[calc(100vh-260px)] ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={() => {
+        dragState.current.active = false;
+        setDragging(false);
+      }}
+    >
       <table className="w-full min-w-[1100px] border-collapse text-[13px] text-black">
         <thead>
           <tr>
