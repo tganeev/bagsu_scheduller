@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.CurriculumPlanServiceTest" tests="5" skipped="1" failures="0" errors="0" timestamp="2026-12-12T13:08:20.134Z" hostname="kk-c6.ufa.21-school.ru" time="0.5">
+<testsuite name="com.wol.backend.service.CurriculumPlanServiceTest" tests="5" skipped="1" failures="0" errors="0" timestamp="2026-12-12T15:45:00.844Z" hostname="kk-c6.ufa.21-school.ru" time="0.553">
   <properties/>
-  <testcase name="importsPlxStyleWorkbookWithTitleMetadataAndSemesterBlocks()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.368"/>
-  <testcase name="importsExcelWithHeaderAliases()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.036"/>
-  <testcase name="importsNestedPrototypeJsonAndDerivesModule()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.009"/>
-  <testcase name="skipsSectionHeadersUsesModuleContextAndDedupesOnReimport()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.071"/>
-  <testcase name="importsProvidedPlxWorkbookWhenAvailable()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.008">
+  <testcase name="importsPlxStyleWorkbookWithTitleMetadataAndSemesterBlocks()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.434"/>
+  <testcase name="importsExcelWithHeaderAliases()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.032"/>
+  <testcase name="importsNestedPrototypeJsonAndDerivesModule()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.011"/>
+  <testcase name="skipsSectionHeadersUsesModuleContextAndDedupesOnReimport()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.059"/>
+  <testcase name="importsProvidedPlxWorkbookWhenAvailable()" classname="com.wol.backend.service.CurriculumPlanServiceTest" time="0.01">
     <skipped message="org.opentest4j.TestAbortedException: Assumption failed: Пример PLX-файла не найден" type="org.opentest4j.TestAbortedException">org.opentest4j.TestAbortedException: Assumption failed: Пример PLX-файла не найден
 	at org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:340)
 	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:127)
 	at com.wol.backend.service.CurriculumPlanServiceTest.importsProvidedPlxWorkbookWhenAvailable(CurriculumPlanServiceTest.java:257)
 </skipped>
   </testcase>
-  <system-out><![CDATA[2026-12-12T18:08:20.135+05:00  INFO 3987670 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-12T18:08:20.136+05:00  INFO 3987670 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
-2026-12-12T18:08:20.136+05:00  INFO 3987670 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-12T18:08:20.137+05:00  INFO 3987670 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+  <system-out><![CDATA[2026-12-12T20:45:00.845+05:00  INFO 4030961 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-12T20:45:00.846+05:00  INFO 4030961 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
+2026-12-12T20:45:00.847+05:00  INFO 4030961 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.CurriculumPlanServiceTest]: CurriculumPlanServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-12T20:45:00.848+05:00  INFO 4030961 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.CurriculumPlanServiceTest
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

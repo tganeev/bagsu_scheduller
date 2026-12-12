@@ -96,3 +96,38 @@ export const LESSON_TYPE_LABEL: Record<LessonType, string> = {
   PRACTICE: "ПЗ",
   LAB: "ЛБ",
 };
+
+
+export interface ScheduleGraphNode {
+  id: string;
+  label: string;
+  status: "CONFLICT" | "CONDUCTED" | "PUBLISHED" | "DRAFT";
+  groupId: string | null;
+  teacherId: string | null;
+  groupName: string;
+  subjectName: string;
+  teacherName: string;
+  roomName: string;
+  date: string;
+  pairNumber: number | null;
+  time: string;
+  lessonType: LessonType | null;
+  conducted: boolean;
+  conflicts: string[];
+}
+
+export interface ScheduleGraphEdge {
+  id: string;
+  from: string;
+  to: string;
+  type: "HARD" | "SOFT";
+  label: string;
+}
+
+export interface ScheduleGraphResponse {
+  versionId: string | null;
+  versionName: string | null;
+  versionStatus: ScheduleStatus | null;
+  nodes: ScheduleGraphNode[];
+  edges: ScheduleGraphEdge[];
+}

@@ -24,6 +24,7 @@ const menu = [
   { href: "/admin/ai-assistant", label: "AI Ассистент", icon: "🤖", section: "AI_ASSISTANT" },
   { href: "/admin/schedule-builder", label: "Конструктор расписания", icon: "📅", section: "SCHEDULE_BUILDER" },
   { href: "/admin/conducted-control", label: "Проведение занятий", icon: "✅", section: "CONDUCTED_CONTROL" },
+  { href: "/admin/schedule-graph", label: "Граф расписания", icon: "🕸️", section: "SCHEDULE_GRAPH" },
   { href: "/admin/settings", label: "Настройки", icon: "⚙️", section: "SETTINGS", exact: true },
 ];
 

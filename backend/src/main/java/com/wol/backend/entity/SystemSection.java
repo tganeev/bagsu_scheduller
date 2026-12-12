@@ -14,6 +14,7 @@ public enum SystemSection {
     AI_ASSISTANT("AI Ассистент"),
     SCHEDULE_BUILDER("Конструктор расписания"),
     CONDUCTED_CONTROL("Управление проведением занятий"),
+    SCHEDULE_GRAPH("Визуализация графа расписания"),
     SETTINGS("Настройки"),
     TEACHER_DASHBOARD("Кабинет преподавателя");
 

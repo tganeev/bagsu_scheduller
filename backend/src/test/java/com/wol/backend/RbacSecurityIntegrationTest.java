@@ -57,7 +57,7 @@ class RbacSecurityIntegrationTest {
         login("admin", "admin")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.permissions.length()").value(15));
+                .andExpect(jsonPath("$.permissions.length()").value(16));
 
         login("scheduler", "scheduler")
                 .andExpect(status().isOk())

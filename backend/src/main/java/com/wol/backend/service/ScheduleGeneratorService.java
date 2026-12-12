@@ -116,7 +116,7 @@ public class ScheduleGeneratorService {
         if (endDate.isBefore(startDate)) {
             throw new IllegalArgumentException("Дата окончания не может быть раньше даты начала");
         }
-        List<Group> groups = resolveGroups(faculties, groupFilter, studyForms, courses, levels);
+        List<Group> groups = resolveGroups(faculties, groupFilter, request.groupIds(), studyForms, courses, levels);
         if (groups.isEmpty()) {
             return new CalendarInfoResponse(false, "Не найдены группы для генерации", null, 10, 0, 0, 0, List.of());
         }
@@ -124,7 +124,7 @@ public class ScheduleGeneratorService {
         int semester = AcademicCalendarService.semesterFor(startDate);
         List<CurriculumEntry> curricula = buildCurricula(groups, semester);
         List<Teacher> teachers = teacherRepository.findAll();
-        List<Room> rooms = roomRepository.findAll();
+        List<Room> rooms = resolveRooms(request.roomIds());
         List<LocalDate> fallbackDays = buildDays(startDate, endDate);
         Map<UUID, GroupCalendar> groupCalendars = buildGroupCalendars(groups, startDate, endDate, semester, fallbackDays);
         Map<String, List<Teacher>> taskTeachers = buildTaskTeacherMap(curricula, teachers);
@@ -206,7 +206,7 @@ public class ScheduleGeneratorService {
             throw new IllegalArgumentException("Дата окончания не может быть раньше даты начала");
         }
 
-        List<Group> groups = resolveGroups(faculties, groupFilter, studyForms, courses, levels);
+        List<Group> groups = resolveGroups(faculties, groupFilter, request.groupIds(), studyForms, courses, levels);
         if (groups.isEmpty()) {
             throw new IllegalArgumentException("Не найдены группы для генерации");
         }
@@ -220,7 +220,7 @@ public class ScheduleGeneratorService {
         int semester = AcademicCalendarService.semesterFor(startDate);
         List<CurriculumEntry> curricula = buildCurricula(groups, semester);
         List<Teacher> teachers = teacherRepository.findAll();
-        List<Room> rooms = roomRepository.findAll();
+        List<Room> rooms = resolveRooms(request.roomIds());
         List<TimeSlot> slots = timeSlotRepository.findAllByOrderByPairNumberAsc();
         if (curricula.isEmpty() || teachers.isEmpty() || rooms.isEmpty() || slots.isEmpty()) {
             return new GeneratorResult(0, 0, 0, List.of("Недостаточно данных для генерации"), "Недостаточно данных");
@@ -274,7 +274,8 @@ public class ScheduleGeneratorService {
         if (tasks.size() > capacity) {
             throw new IllegalArgumentException("Недостаточно аудиторий для генерации. Требуется минимум "
                     + (int) Math.ceil((double) tasks.size() / Math.max(1, days.size() * slots.size()))
-                    + " аудиторий, в базе доступно " + rooms.size() + ". Задач: " + tasks.size() + ", слотов периода: " + (days.size() * slots.size()) + ".");
+                    + " аудиторий, в базе доступно " + rooms.size() + ". Задач: " + tasks.size() + ", слотов периода: " + (days.size() * slots.size())
+                    + ", групп: " + groups.size() + ". Сузьте период или выберите конкретные группы/аудитории.");
         }
 
         Map<UUID, Integer> groupCapacity = new HashMap<>();
@@ -637,8 +638,10 @@ public class ScheduleGeneratorService {
         return true;
     }
 
-    private List<Group> resolveGroups(List<String> faculties, String groupFilter, List<String> studyForms, List<Integer> courses, List<String> levels) {
+    private List<Group> resolveGroups(List<String> faculties, String groupFilter, List<java.util.UUID> groupIds,
+                                      List<String> studyForms, List<Integer> courses, List<String> levels) {
         return groupRepository.findAll().stream()
+                .filter(group -> groupIds == null || groupIds.isEmpty() || groupIds.contains(group.getId()))
                 .filter(group -> faculties.isEmpty() || faculties.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getFaculty(), v)))
                 .filter(group -> studyForms.isEmpty() || studyForms.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getStudyForm(), v)))
                 .filter(group -> levels.isEmpty() || levels.stream().anyMatch(v -> "ALL".equalsIgnoreCase(v) || equalsName(group.getEducationLevel(), v)))
@@ -647,6 +650,13 @@ public class ScheduleGeneratorService {
                         || equalsName(group.getName(), groupFilter))
                 .sorted(Comparator.comparing(Group::getName))
                 .toList();
+    }
+
+    private List<Room> resolveRooms(List<java.util.UUID> roomIds) {
+        if (roomIds == null || roomIds.isEmpty()) {
+            return roomRepository.findAll();
+        }
+        return roomRepository.findAllById(roomIds);
     }
 
     private List<String> normalizeFilter(List<String> values, String single) {

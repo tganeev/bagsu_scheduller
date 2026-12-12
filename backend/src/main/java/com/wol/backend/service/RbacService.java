@@ -341,7 +341,8 @@ public class RbacService {
                 SystemSection.ACADEMIC_CALENDAR,
                 SystemSection.GENERATOR,
                 SystemSection.AI_ASSISTANT,
-                SystemSection.SCHEDULE_BUILDER
+                SystemSection.SCHEDULE_BUILDER,
+                SystemSection.SCHEDULE_GRAPH
         )));
         roles.put("DEAN", new RoleDefinition("Декан", EnumSet.of(
                 SystemSection.DASHBOARD,

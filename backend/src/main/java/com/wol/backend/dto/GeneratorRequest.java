@@ -16,6 +16,8 @@ public class GeneratorRequest {
     private LocalDate startDate;
     private LocalDate endDate;
     private String group;
+    private java.util.List<java.util.UUID> groupIds;
+    private java.util.List<java.util.UUID> roomIds;
     private boolean avoidTeacherConflicts = true;
     private boolean avoidRoomConflicts = true;
     private boolean avoidGroupConflicts = true;
@@ -49,6 +51,8 @@ public class GeneratorRequest {
     public LocalDate startDate() { return startDate; }
     public LocalDate endDate() { return endDate; }
     public String group() { return group; }
+    public java.util.List<java.util.UUID> groupIds() { return groupIds; }
+    public java.util.List<java.util.UUID> roomIds() { return roomIds; }
     public boolean avoidTeacherConflicts() { return avoidTeacherConflicts; }
     public boolean avoidRoomConflicts() { return avoidRoomConflicts; }
     public boolean avoidGroupConflicts() { return avoidGroupConflicts; }
@@ -82,6 +86,10 @@ public class GeneratorRequest {
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public String getGroup() { return group; }
     public void setGroup(String group) { this.group = group; }
+    public java.util.List<java.util.UUID> getGroupIds() { return groupIds; }
+    public void setGroupIds(java.util.List<java.util.UUID> groupIds) { this.groupIds = groupIds; }
+    public java.util.List<java.util.UUID> getRoomIds() { return roomIds; }
+    public void setRoomIds(java.util.List<java.util.UUID> roomIds) { this.roomIds = roomIds; }
     public boolean isAvoidTeacherConflicts() { return avoidTeacherConflicts; }
     public void setAvoidTeacherConflicts(boolean avoidTeacherConflicts) { this.avoidTeacherConflicts = avoidTeacherConflicts; }
     public boolean isAvoidRoomConflicts() { return avoidRoomConflicts; }

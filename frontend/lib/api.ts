@@ -12,6 +12,7 @@ import type {
   Subject,
   Teacher,
   TimeSlot,
+  ScheduleGraphResponse,
 } from "@/types/schedule";
 
 const API_BASE_URL =
@@ -134,6 +135,13 @@ export const scheduleApi = {
   },
 
   getVersions: () => fetchApi<ScheduleVersion[]>("/schedule/versions"),
+
+  getGraph: (versionId?: string) => {
+    const params = new URLSearchParams();
+    if (versionId) params.set("versionId", versionId);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    return fetchApi<ScheduleGraphResponse>(`/admin/schedule/graph${suffix}`);
+  },
 
   publishVersion: (versionId: string) =>
     fetchApi<PublishResponse>(`/schedule/versions/${versionId}/publish`, { method: "POST" }),

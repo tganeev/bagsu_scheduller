@@ -17,6 +17,7 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
     "AI_ASSISTANT",
     "SCHEDULE_BUILDER",
     "CONDUCTED_CONTROL",
+    "SCHEDULE_GRAPH",
     "SETTINGS",
     "TEACHER_DASHBOARD",
   ],
@@ -32,6 +33,7 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
     "GENERATOR",
     "AI_ASSISTANT",
     "SCHEDULE_BUILDER",
+    "SCHEDULE_GRAPH",
   ],
   DEAN: ["DASHBOARD", "GROUPS", "CURRICULUM", "ACADEMIC_CALENDAR", "WORKLOAD"],
   TEACHER: ["TEACHER_DASHBOARD"],
@@ -79,6 +81,7 @@ const ADMIN_ROUTES: AdminRoute[] = [
   { href: "/admin/ai-assistant", section: "AI_ASSISTANT" },
   { href: "/admin/schedule-builder", section: "SCHEDULE_BUILDER" },
   { href: "/admin/conducted-control", section: "CONDUCTED_CONTROL" },
+  { href: "/admin/schedule-graph", section: "SCHEDULE_GRAPH" },
   { href: "/admin/settings", section: "SETTINGS" },
 ];
 

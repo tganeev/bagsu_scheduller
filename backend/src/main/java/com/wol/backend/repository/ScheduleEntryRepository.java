@@ -57,6 +57,16 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
 
     List<ScheduleEntry> findByVersionId(UUID versionId);
 
+    @Query("SELECT e FROM ScheduleEntry e " +
+            "LEFT JOIN FETCH e.timeSlot " +
+            "LEFT JOIN FETCH e.group " +
+            "LEFT JOIN FETCH e.subject " +
+            "LEFT JOIN FETCH e.teacher " +
+            "LEFT JOIN FETCH e.room " +
+            "WHERE e.version.id = :versionId " +
+            "ORDER BY e.date ASC, e.timeSlot.pairNumber ASC, e.group.name ASC")
+    List<ScheduleEntry> findGraphByVersionId(@Param("versionId") UUID versionId);
+
     List<ScheduleEntry> findByDateBetweenAndTeacherIdOrderByDateAscTimeSlotPairNumberAsc(
             LocalDate start, LocalDate end, UUID teacherId);
 
