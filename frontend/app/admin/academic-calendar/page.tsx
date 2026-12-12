@@ -58,6 +58,13 @@ const TYPE_STYLE: Record<CalendarPeriodType, { style: CSSProperties; text: strin
   },
   HOLIDAY_DAY: { style: { backgroundColor: "#111827", color: "#ffffff" }, text: "П" },
 };
+const LEGEND_ITEMS: Array<{ type: CalendarPeriodType; label: string }> = [
+  { type: "THEORY", label: "Теоретическое обучение" },
+  { type: "SESSION", label: "Экзаменационная сессия" },
+  { type: "PRACTICE", label: "Практика" },
+  { type: "HOLIDAY", label: "Каникулы" },
+  { type: "HOLIDAY_DAY", label: "Праздничный день" },
+];
 const MONTHS = [
   "Сентябрь", "Октябрь", "Ноябрь", "Декабрь", "Январь", "Февраль",
   "Март", "Апрель", "Май", "Июнь", "Июль", "Август",
@@ -72,6 +79,7 @@ type Dirty = Record<Semester, boolean>;
 type WeekColumn = { startDate: string; endDate: string; monthIndex: number; weekInMonth: number };
 type SaveVariables = { semester: Semester };
 type DraftState = { key: string; drafts: Drafts; dirty: Dirty };
+type SelectionRange = { directionCode: string; anchorWeek: string; focusWeek: string };
 
 const emptyDrafts = (): Drafts => ({ 1: [], 2: [] });
 const emptyDirty = (): Dirty => ({ 1: false, 2: false });
@@ -84,7 +92,7 @@ function DragScrollArea({ children, className = "" }: { children: ReactNode; cla
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.button !== 0) return;
     const target = event.target as HTMLElement;
-    if (target.closest("input, select, textarea, button, a, label")) return;
+    if (target.closest("input, select, textarea, button, a, label, [data-calendar-cell]")) return;
     const element = areaRef.current;
     if (!element || element.scrollWidth <= element.clientWidth) return;
     dragRef.current = {
@@ -139,7 +147,9 @@ export default function AcademicCalendarPage() {
     dirty: emptyDirty(),
   }));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [selection, setSelection] = useState<SelectionRange | null>(null);
   const directionMenuRef = useRef<HTMLDivElement | null>(null);
+  const cellDragRef = useRef<string | null>(null);
 
   const directionsQuery = useQuery({
     queryKey: ["academic-calendar-directions"],
@@ -194,6 +204,98 @@ export default function AcademicCalendarPage() {
     () => MONTHS.map((label, index) => ({ label, index, weeks: weeks.filter((week) => week.monthIndex === index) })),
     [weeks],
   );
+
+  const clearSelection = () => {
+    setSelection(null);
+    cellDragRef.current = null;
+  };
+
+  const handleCellPointerDown = (event: ReactPointerEvent<HTMLTableElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const cell = (event.target as HTMLElement).closest<HTMLElement>("[data-calendar-cell]");
+    if (!cell) return;
+    const directionCode = cell.dataset.direction;
+    const weekStart = cell.dataset.weekStart;
+    if (!directionCode || !weekStart) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cellDragRef.current = directionCode;
+    setSelection({ directionCode, anchorWeek: weekStart, focusWeek: weekStart });
+    setEditDirectionState(directionCode);
+    setSaveError(null);
+  };
+
+  const handleCellPointerMove = (event: ReactPointerEvent<HTMLTableElement>) => {
+    if (!cellDragRef.current) return;
+    const cell = (event.target as HTMLElement).closest<HTMLElement>("[data-calendar-cell]");
+    if (!cell) return;
+    const directionCode = cell.dataset.direction;
+    const weekStart = cell.dataset.weekStart;
+    if (!directionCode || !weekStart || directionCode !== cellDragRef.current) return;
+    setSelection((prev) => prev && prev.focusWeek !== weekStart ? { ...prev, focusWeek: weekStart } : prev);
+  };
+
+  const endCellSelection = () => {
+    cellDragRef.current = null;
+  };
+
+  const selectionStart = selection
+    ? (selection.anchorWeek <= selection.focusWeek ? selection.anchorWeek : selection.focusWeek)
+    : null;
+  const selectionEnd = selection
+    ? (selection.anchorWeek <= selection.focusWeek ? selection.focusWeek : selection.anchorWeek)
+    : null;
+  const selectedWeekCount = selection
+    ? weeks.filter((week) => week.startDate >= selectionStart! && week.startDate <= selectionEnd!).length
+    : 0;
+  const isCellSelected = (directionCode: string, weekStart: string) =>
+    selection?.directionCode === directionCode
+    && selectionStart !== null
+    && selectionEnd !== null
+    && weekStart >= selectionStart
+    && weekStart <= selectionEnd;
+
+  const applyTypeToSelection = (type: CalendarPeriodType) => {
+    if (!selection || selection.directionCode !== editDirection || !selectionStart || !selectionEnd) return;
+    const selectedWeeks = weeks.filter((week) => week.startDate >= selectionStart && week.startDate <= selectionEnd);
+    if (selectedWeeks.length === 0) return;
+    let nextDrafts: Drafts = { ...drafts };
+    let nextDirty: Dirty = { ...dirty };
+    for (const semester of SEMESTERS) {
+      const calendar = calendarFor(editDirection, semester);
+      const bounds = calendar
+        ? { startDate: calendar.startDate, endDate: calendar.endDate }
+        : semesterBounds(academicYear, semester);
+      const semesterWeeks = selectedWeeks.filter((week) =>
+        overlaps(week.startDate, week.endDate, bounds.startDate, bounds.endDate));
+      if (semesterWeeks.length === 0) continue;
+      const rangeStart = semesterWeeks.reduce(
+        (min, week) => week.startDate < min ? week.startDate : min,
+        semesterWeeks[0].startDate,
+      );
+      const rangeEnd = semesterWeeks.reduce(
+        (max, week) => week.endDate > max ? week.endDate : max,
+        semesterWeeks[0].endDate,
+      );
+      const clippedStart = rangeStart < bounds.startDate ? bounds.startDate : rangeStart;
+      const clippedEnd = rangeEnd > bounds.endDate ? bounds.endDate : rangeEnd;
+      if (clippedStart > clippedEnd) continue;
+      nextDrafts = {
+        ...nextDrafts,
+        [semester]: paintRange(nextDrafts[semester], clippedStart, clippedEnd, type),
+      };
+      nextDirty = { ...nextDirty, [semester]: true };
+    }
+    saveDrafts(nextDrafts, nextDirty);
+  };
+
+  useEffect(() => {
+    const end = () => {
+      cellDragRef.current = null;
+    };
+    window.addEventListener("pointerup", end);
+    return () => window.removeEventListener("pointerup", end);
+  }, []);
 
   const periodsForDirection = (directionCode: string): DraftPeriod[] => {
     if (directionCode === editDirection) {
@@ -270,6 +372,7 @@ export default function AcademicCalendarPage() {
   };
 
   const toggleDirection = (code: string) => {
+    clearSelection();
     setDirectionSelection(selectedDirections.includes(code)
       ? selectedDirections.filter((item) => item !== code)
       : [...selectedDirections, code]);
@@ -415,7 +518,10 @@ export default function AcademicCalendarPage() {
               Учебный год
               <select
                 value={academicYear}
-                onChange={(event) => setAcademicYear(event.target.value)}
+                onChange={(event) => {
+                  setAcademicYear(event.target.value);
+                  clearSelection();
+                }}
                 className="mt-1 block min-w-32 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"
               >
                 {YEARS.map((year) => <option key={year} value={year}>{year}</option>)}
@@ -438,7 +544,10 @@ export default function AcademicCalendarPage() {
                     <input
                       type="checkbox"
                       checked={allSelected}
-                      onChange={() => setDirectionSelection(allSelected ? [] : directions.map((direction) => direction.code))}
+                      onChange={() => {
+                        clearSelection();
+                        setDirectionSelection(allSelected ? [] : directions.map((direction) => direction.code));
+                      }}
                       className="h-4 w-4 rounded border-gray-300 text-blue-600"
                     />
                     <span>Все направления</span>
@@ -460,7 +569,10 @@ export default function AcademicCalendarPage() {
                   {selectedDirections.length > 0 ? (
                     <button
                       type="button"
-                      onClick={() => setDirectionSelection([])}
+                      onClick={() => {
+                        clearSelection();
+                        setDirectionSelection([]);
+                      }}
                       className="mt-1 w-full rounded px-2 py-1.5 text-left text-xs text-gray-500 hover:bg-gray-50"
                     >
                       Сбросить
@@ -474,7 +586,10 @@ export default function AcademicCalendarPage() {
               Курс
               <select
                 value={course}
-                onChange={(event) => setCourse(Number(event.target.value))}
+                onChange={(event) => {
+                  setCourse(Number(event.target.value));
+                  clearSelection();
+                }}
                 className="mt-1 block rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"
               >
                 {COURSES.map((value) => <option key={value} value={value}>{value} курс</option>)}
@@ -484,7 +599,10 @@ export default function AcademicCalendarPage() {
               Форма обучения
               <select
                 value={educationForm}
-                onChange={(event) => setEducationForm(event.target.value as EducationForm)}
+                onChange={(event) => {
+                  setEducationForm(event.target.value as EducationForm);
+                  clearSelection();
+                }}
                 className="mt-1 block rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"
               >
                 {EDUCATION_FORMS.map((form) => <option key={form.value} value={form.value}>{form.label}</option>)}
@@ -509,7 +627,13 @@ export default function AcademicCalendarPage() {
             </div>
           ) : (
             <DragScrollArea>
-              <table className="min-w-max border-collapse text-xs">
+              <table
+                className="min-w-max border-collapse text-xs"
+                onPointerDown={handleCellPointerDown}
+                onPointerMove={handleCellPointerMove}
+                onPointerUp={endCellSelection}
+                onPointerLeave={endCellSelection}
+              >
                 <thead>
                   <tr>
                     <th rowSpan={2} className="sticky left-0 z-20 w-56 border border-gray-300 bg-gray-200 px-2 py-2 text-left text-gray-700">
@@ -553,11 +677,23 @@ export default function AcademicCalendarPage() {
                         {weeks.map((week) => {
                           const period = periodForWeek(periods, week);
                           const style = period ? TYPE_STYLE[period.type] : null;
+                          const selected = isCellSelected(directionCode, week.startDate);
+                          const cellStyle = selected
+                            ? {
+                                ...style?.style,
+                                boxShadow: "inset 0 0 0 2px #2563eb, inset 0 0 0 9999px rgba(59, 130, 246, 0.2)",
+                              }
+                            : style?.style;
                           return (
                             <td
                               key={`${directionCode}-${week.startDate}`}
-                              style={style?.style}
-                              className="h-9 border border-gray-300 text-center align-middle text-[11px] font-bold"
+                              data-calendar-cell
+                              data-direction={directionCode}
+                              data-week-start={week.startDate}
+                              data-week-end={week.endDate}
+                              title={`${directionLabel(directions, directionCode)} · ${formatShort(week.startDate)}–${formatShort(week.endDate)}`}
+                              style={cellStyle}
+                              className={`h-9 cursor-crosshair border border-gray-300 text-center align-middle text-[11px] font-bold ${selected ? "relative" : ""}`}
                             >
                               {style?.text ?? ""}
                             </td>
@@ -571,13 +707,42 @@ export default function AcademicCalendarPage() {
             </DragScrollArea>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-            <span className="font-medium text-gray-800">Легенда:</span>
-            <span className="inline-flex items-center gap-2"><span className="inline-block h-5 w-6 rounded-sm border border-gray-400" style={TYPE_STYLE.THEORY.style} /> Теоретическое обучение</span>
-            <span className="inline-flex items-center gap-2"><span className="inline-block h-5 w-6 rounded-sm border border-gray-400" style={TYPE_STYLE.SESSION.style} /> Экзаменационная сессия</span>
-            <span className="inline-flex items-center gap-2"><span className="inline-block h-5 w-6 rounded-sm border border-gray-400" style={TYPE_STYLE.PRACTICE.style} /> Практика</span>
-            <span className="inline-flex items-center gap-2"><span className="inline-block h-5 w-6 rounded-sm border border-gray-400" style={TYPE_STYLE.HOLIDAY.style} /> Каникулы</span>
-            <span className="inline-flex items-center gap-2"><span className="inline-flex h-5 w-6 items-center justify-center rounded-sm border border-gray-400 font-bold" style={TYPE_STYLE.HOLIDAY_DAY.style}>П</span> Праздничный день</span>
+          <div className="mt-4 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 font-medium text-gray-800">Легенда:</span>
+              {LEGEND_ITEMS.map((item) => (
+                <button
+                  key={item.type}
+                  type="button"
+                  onClick={() => applyTypeToSelection(item.type)}
+                  disabled={!selection}
+                  title={selection ? "Применить выбранный тип к выделенным ячейкам" : "Сначала выделите ячейки на графике"}
+                  className={`inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-left transition ${selection ? "hover:bg-white hover:shadow-sm" : "cursor-default opacity-60"}`}
+                >
+                  <span
+                    className="inline-flex h-5 w-6 items-center justify-center rounded-sm border border-gray-400 text-[11px] font-bold"
+                    style={TYPE_STYLE[item.type].style}
+                  >
+                    {TYPE_STYLE[item.type].text}
+                  </span>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-gray-200 pt-2 text-xs text-gray-600">
+              {selection ? (
+                <>
+                  <span className="font-semibold text-blue-700">Выбрано недель: {selectedWeekCount}</span>
+                  <span>{directionLabel(directions, selection.directionCode)}</span>
+                  <button type="button" onClick={clearSelection} className="rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 hover:bg-gray-100">
+                    Снять выделение
+                  </button>
+                  <span className="text-gray-400">Кликните по типу в легенде, чтобы применить</span>
+                </>
+              ) : (
+                <span>Выделите ячейки мышью, затем выберите тип в легенде. Шапку таблицы можно перетаскивать для прокрутки.</span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -596,6 +761,7 @@ export default function AcademicCalendarPage() {
                   onChange={(event) => {
                     setEditDirectionState(event.target.value);
                     setSaveError(null);
+                    clearSelection();
                   }}
                   disabled={selectedDirections.length === 0}
                   className="mt-1 block min-w-80 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 disabled:opacity-50"
@@ -631,6 +797,43 @@ function draftsFromCalendar(calendar?: AcademicCalendar): DraftPeriod[] {
     startDate: period.startDate,
     endDate: period.endDate,
   }));
+}
+
+function paintRange(
+  periods: DraftPeriod[],
+  rangeStart: string,
+  rangeEnd: string,
+  type: CalendarPeriodType,
+): DraftPeriod[] {
+  const result: DraftPeriod[] = [];
+  for (const period of periods) {
+    if (period.endDate < rangeStart || period.startDate > rangeEnd) {
+      result.push(period);
+      continue;
+    }
+    if (period.startDate < rangeStart) {
+      result.push({ ...period, key: newKey(), endDate: addDays(rangeStart, -1) });
+    }
+    if (period.endDate > rangeEnd) {
+      result.push({ ...period, key: newKey(), startDate: addDays(rangeEnd, 1) });
+    }
+  }
+  result.push({ key: newKey(), type, startDate: rangeStart, endDate: rangeEnd });
+  result.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const merged: DraftPeriod[] = [];
+  for (const period of result) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.type === period.type && period.startDate <= addDays(previous.endDate, 1)) {
+      merged[merged.length - 1] = {
+        ...previous,
+        endDate: period.endDate > previous.endDate ? period.endDate : previous.endDate,
+      };
+    } else {
+      merged.push(period);
+    }
+  }
+  return merged;
 }
 
 function periodForWeek(periods: DraftPeriod[], week: WeekColumn): DraftPeriod | undefined {
@@ -701,7 +904,8 @@ function addDays(value: string, days: number) {
 }
 
 function newKey() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
 function toUtc(value: string) {
