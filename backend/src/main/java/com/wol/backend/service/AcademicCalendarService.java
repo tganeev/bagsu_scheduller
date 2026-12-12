@@ -4,13 +4,16 @@ import com.wol.backend.dto.calendar.AcademicCalendarDto;
 import com.wol.backend.dto.calendar.AcademicCalendarRequest;
 import com.wol.backend.dto.calendar.CalendarPeriodDto;
 import com.wol.backend.dto.calendar.CalendarPeriodRequest;
+import com.wol.backend.dto.calendar.DirectionOptionDto;
 import com.wol.backend.entity.AcademicCalendar;
 import com.wol.backend.entity.CalendarPeriod;
 import com.wol.backend.entity.CalendarPeriodType;
 import com.wol.backend.entity.CurriculumPlan;
+import com.wol.backend.entity.EducationForm;
 import com.wol.backend.entity.Group;
 import com.wol.backend.exception.NotFoundException;
 import com.wol.backend.repository.AcademicCalendarRepository;
+import com.wol.backend.repository.CurriculumPlanRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +26,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -31,19 +35,51 @@ import java.util.UUID;
 public class AcademicCalendarService {
 
     private final AcademicCalendarRepository academicCalendarRepository;
+    private final CurriculumPlanRepository curriculumPlanRepository;
 
-    public AcademicCalendarService(AcademicCalendarRepository academicCalendarRepository) {
+    public AcademicCalendarService(AcademicCalendarRepository academicCalendarRepository,
+                                   CurriculumPlanRepository curriculumPlanRepository) {
         this.academicCalendarRepository = academicCalendarRepository;
+        this.curriculumPlanRepository = curriculumPlanRepository;
     }
 
     @Transactional(readOnly = true)
-    public List<AcademicCalendarDto> list(String academicYear, Integer course) {
+    public List<DirectionOptionDto> directions() {
+        Map<String, String> result = new java.util.TreeMap<>();
+        for (CurriculumPlan plan : curriculumPlanRepository.findAll()) {
+            if (plan.getDirectionCode() == null || plan.getDirectionCode().isBlank()) continue;
+            String code = plan.getDirectionCode().trim();
+            String name = plan.getDirectionName() == null || plan.getDirectionName().isBlank()
+                    ? code
+                    : plan.getDirectionName().trim();
+            result.putIfAbsent(code, name);
+        }
+        for (AcademicCalendar calendar : academicCalendarRepository.findAll()) {
+            if (calendar.getDirectionCode() == null || calendar.getDirectionCode().isBlank()) continue;
+            String code = calendar.getDirectionCode().trim();
+            result.putIfAbsent(code, code);
+        }
+        return result.entrySet().stream()
+                .map(entry -> new DirectionOptionDto(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AcademicCalendarDto> list(String academicYear, Integer course, EducationForm educationForm) {
         List<AcademicCalendar> calendars;
         if (academicYear != null && !academicYear.isBlank() && course != null) {
-            calendars = academicCalendarRepository.findByAcademicYearAndCourseOrderByDirectionCodeAscSemesterAsc(
-                    academicYear.trim(), course);
+            calendars = educationForm == null
+                    ? academicCalendarRepository.findByAcademicYearAndCourseOrderByDirectionCodeAscSemesterAsc(
+                            academicYear.trim(), course)
+                    : academicCalendarRepository.findByAcademicYearAndCourseAndEducationFormOrderByDirectionCodeAscSemesterAsc(
+                            academicYear.trim(), course, educationForm);
         } else {
             calendars = academicCalendarRepository.findAllByOrderByAcademicYearDescCourseAscDirectionCodeAscSemesterAsc();
+            if (educationForm != null) {
+                calendars = calendars.stream()
+                        .filter(calendar -> calendar.getEducationForm() == educationForm)
+                        .toList();
+            }
         }
         return calendars.stream().map(this::toDto).toList();
     }
@@ -75,17 +111,7 @@ public class AcademicCalendarService {
     @Transactional(readOnly = true)
     public Optional<AcademicCalendar> findForGroup(Group group, LocalDate date) {
         if (group == null || date == null) return Optional.empty();
-        String academicYear = academicYearFor(date);
-        int semester = semesterFor(date);
-        String directionCode = directionCode(group);
-        if (!directionCode.isBlank()) {
-            Optional<AcademicCalendar> exact = academicCalendarRepository
-                    .findFirstByAcademicYearAndCourseAndSemesterAndDirectionCode(
-                            academicYear, group.getCourse(), semester, directionCode);
-            if (exact.isPresent()) return exact;
-        }
-        return academicCalendarRepository.findFirstByAcademicYearAndCourseAndSemesterOrderByDirectionCodeAsc(
-                academicYear, group.getCourse(), semester);
+        return findForGroup(group, date, semesterFor(date));
     }
 
     @Transactional(readOnly = true)
@@ -93,14 +119,17 @@ public class AcademicCalendarService {
         if (group == null || date == null) return Optional.empty();
         String academicYear = academicYearFor(date);
         String directionCode = directionCode(group);
+        EducationForm educationForm = educationFormFor(group.getStudyForm());
+        Optional<AcademicCalendar> exact = academicCalendarRepository
+                .findFirstByAcademicYearAndCourseAndSemesterAndEducationFormAndDirectionCode(
+                        academicYear, group.getCourse(), semester, educationForm, directionCode);
+        if (exact.isPresent()) return exact;
         if (!directionCode.isBlank()) {
-            Optional<AcademicCalendar> exact = academicCalendarRepository
-                    .findFirstByAcademicYearAndCourseAndSemesterAndDirectionCode(
-                            academicYear, group.getCourse(), semester, directionCode);
-            if (exact.isPresent()) return exact;
+            return academicCalendarRepository
+                    .findFirstByAcademicYearAndCourseAndSemesterAndEducationFormAndDirectionCode(
+                            academicYear, group.getCourse(), semester, educationForm, "");
         }
-        return academicCalendarRepository.findFirstByAcademicYearAndCourseAndSemesterOrderByDirectionCodeAsc(
-                academicYear, group.getCourse(), semester);
+        return Optional.empty();
     }
 
     public String blockedReason(AcademicCalendar calendar, LocalDate start, LocalDate end) {
@@ -205,6 +234,9 @@ public class AcademicCalendarService {
         if (request.course() == null || request.course() < 1 || request.course() > 6) {
             throw new IllegalArgumentException("Укажите корректный курс");
         }
+        if (request.directionCode() == null || request.directionCode().isBlank()) {
+            throw new IllegalArgumentException("Укажите направление");
+        }
         if (request.semester() == null || (request.semester() != 1 && request.semester() != 2)) {
             throw new IllegalArgumentException("Семестр должен быть 1 или 2");
         }
@@ -213,7 +245,8 @@ public class AcademicCalendarService {
         }
         calendar.setAcademicYear(request.academicYear().trim());
         calendar.setCourse(request.course());
-        calendar.setDirectionCode(request.directionCode() == null ? "" : request.directionCode().trim());
+        calendar.setEducationForm(request.educationForm() == null ? EducationForm.FULL_TIME : request.educationForm());
+        calendar.setDirectionCode(request.directionCode().trim());
         calendar.setSemester(request.semester());
         calendar.setStartDate(request.startDate());
         calendar.setEndDate(request.endDate());
@@ -226,7 +259,12 @@ public class AcademicCalendarService {
             if (item.endDate().isBefore(item.startDate())) {
                 throw new IllegalArgumentException("Дата окончания периода раньше даты начала");
             }
+            if (item.startDate().isBefore(request.startDate()) || item.endDate().isAfter(request.endDate())) {
+                throw new IllegalArgumentException("Период \"" + item.type().getLabel() + "\" выходит за границы семестра");
+            }
         }
+        validateNoOverlapsAndGaps(request.startDate(), request.endDate(), periods);
+
         calendar.clearPeriods();
         for (CalendarPeriodRequest item : periods) {
             CalendarPeriod period = new CalendarPeriod();
@@ -235,6 +273,41 @@ public class AcademicCalendarService {
             period.setEndDate(item.endDate());
             calendar.addPeriod(period);
         }
+    }
+
+    private void validateNoOverlapsAndGaps(LocalDate startDate, LocalDate endDate,
+                                           List<CalendarPeriodRequest> periods) {
+        List<CalendarPeriodRequest> sorted = periods.stream()
+                .sorted(Comparator.comparing(CalendarPeriodRequest::startDate)
+                        .thenComparing(CalendarPeriodRequest::endDate))
+                .toList();
+        if (sorted.isEmpty()) {
+            throw new IllegalArgumentException("Добавьте периоды графика: нет ни одного периода на семестр");
+        }
+
+        LocalDate cursor = startDate;
+        for (int i = 0; i < sorted.size(); i++) {
+            CalendarPeriodRequest current = sorted.get(i);
+            if (current.startDate().isAfter(cursor)) {
+                throw new IllegalArgumentException("В графике есть незаполненные дни: "
+                        + formatDate(cursor) + " — " + formatDate(current.startDate().minusDays(1)));
+            }
+            if (current.startDate().isBefore(cursor)) {
+                CalendarPeriodRequest previous = sorted.get(i - 1);
+                throw new IllegalArgumentException("Периоды пересекаются: \""
+                        + previous.type().getLabel() + "\" и \"" + current.type().getLabel() + "\"");
+            }
+            cursor = current.endDate().plusDays(1);
+            if (cursor.isAfter(endDate.plusDays(1))) break;
+        }
+        if (!cursor.isAfter(endDate)) {
+            throw new IllegalArgumentException("В графике есть незаполненные дни: "
+                    + formatDate(cursor) + " — " + formatDate(endDate));
+        }
+    }
+
+    private String formatDate(LocalDate date) {
+        return date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     }
 
     private AcademicCalendarDto toDto(AcademicCalendar calendar) {
@@ -247,6 +320,7 @@ public class AcademicCalendarService {
                 calendar.getId(),
                 calendar.getAcademicYear(),
                 calendar.getCourse(),
+                calendar.getEducationForm() == null ? EducationForm.FULL_TIME : calendar.getEducationForm(),
                 calendar.getDirectionCode(),
                 calendar.getSemester(),
                 calendar.getStartDate(),
@@ -254,6 +328,10 @@ public class AcademicCalendarService {
                 studyWeeks(calendar),
                 periods
         );
+    }
+
+    public static EducationForm educationFormFor(String studyForm) {
+        return EducationForm.fromLabel(studyForm);
     }
 
     private String directionCode(Group group) {

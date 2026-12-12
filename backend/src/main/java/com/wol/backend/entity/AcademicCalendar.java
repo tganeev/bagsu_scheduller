@@ -1,6 +1,8 @@
 package com.wol.backend.entity;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -8,7 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -16,8 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "academic_calendars", uniqueConstraints = @UniqueConstraint(
-        name = "uk_academic_calendar", columnNames = {"academic_year", "course", "direction_code", "semester"}))
+@Table(name = "academic_calendars")
 public class AcademicCalendar {
 
     @Id
@@ -26,6 +26,9 @@ public class AcademicCalendar {
 
     private String academicYear;
     private Integer course;
+
+    @Enumerated(EnumType.STRING)
+    private EducationForm educationForm;
     private String directionCode;
     private Integer semester;
     private LocalDate startDate;
@@ -41,6 +44,8 @@ public class AcademicCalendar {
     public void setAcademicYear(String academicYear) { this.academicYear = academicYear; }
     public Integer getCourse() { return course; }
     public void setCourse(Integer course) { this.course = course; }
+    public EducationForm getEducationForm() { return educationForm; }
+    public void setEducationForm(EducationForm educationForm) { this.educationForm = educationForm; }
     public String getDirectionCode() { return directionCode; }
     public void setDirectionCode(String directionCode) { this.directionCode = directionCode; }
     public Integer getSemester() { return semester; }

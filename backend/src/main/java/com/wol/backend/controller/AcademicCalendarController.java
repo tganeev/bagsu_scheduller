@@ -2,6 +2,8 @@ package com.wol.backend.controller;
 
 import com.wol.backend.dto.calendar.AcademicCalendarDto;
 import com.wol.backend.dto.calendar.AcademicCalendarRequest;
+import com.wol.backend.dto.calendar.DirectionOptionDto;
+import com.wol.backend.entity.EducationForm;
 import com.wol.backend.service.AcademicCalendarService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,8 +32,14 @@ public class AcademicCalendarController {
 
     @GetMapping
     public List<AcademicCalendarDto> list(@RequestParam(required = false) String academicYear,
-                                          @RequestParam(required = false) Integer course) {
-        return academicCalendarService.list(academicYear, course);
+                                          @RequestParam(required = false) Integer course,
+                                          @RequestParam(required = false) EducationForm educationForm) {
+        return academicCalendarService.list(academicYear, course, educationForm);
+    }
+
+    @GetMapping("/directions")
+    public List<DirectionOptionDto> directions() {
+        return academicCalendarService.directions();
     }
 
     @GetMapping("/{id}")

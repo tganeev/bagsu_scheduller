@@ -12,7 +12,7 @@ import type {
   WorkloadItem,
 } from "@/types/admin";
 import type { Group, Room, Subject, Teacher, TimeSlot } from "@/types/schedule";
-import type { AcademicCalendar, AcademicCalendarPayload } from "@/types/academicCalendar";
+import type { AcademicCalendar, AcademicCalendarPayload, DirectionOption, EducationForm } from "@/types/academicCalendar";
 import type {
   GroupProgressDetail,
   GroupProgressPayload,
@@ -47,10 +47,13 @@ async function bulkDelete(endpoint: string, ids: string[]): Promise<BulkDeleteRe
 
 export const adminApi = {
   getDashboard: () => fetchApi<DashboardStats>("/admin/dashboard-stats"),
-  getAcademicCalendars: (params?: { academicYear?: string; course?: number }) => {
+  getAcademicCalendarDirections: () =>
+    fetchApi<DirectionOption[]>("/admin/academic-calendars/directions"),
+  getAcademicCalendars: (params?: { academicYear?: string; course?: number; educationForm?: EducationForm }) => {
     const query = new URLSearchParams();
     if (params?.academicYear) query.set("academicYear", params.academicYear);
     if (params?.course) query.set("course", String(params.course));
+    if (params?.educationForm) query.set("educationForm", params.educationForm);
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return fetchApi<AcademicCalendar[]>(`/admin/academic-calendars${suffix}`);
   },

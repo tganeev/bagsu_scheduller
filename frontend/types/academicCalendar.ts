@@ -1,9 +1,16 @@
+export type EducationForm = "FULL_TIME" | "PART_TIME" | "EVENING";
+
 export type CalendarPeriodType =
   | "THEORY"
   | "SESSION"
   | "PRACTICE"
   | "HOLIDAY"
   | "HOLIDAY_DAY";
+
+export interface DirectionOption {
+  code: string;
+  name: string;
+}
 
 export interface CalendarPeriod {
   id: string;
@@ -16,6 +23,7 @@ export interface AcademicCalendar {
   id: string;
   academicYear: string;
   course: number;
+  educationForm: EducationForm;
   directionCode: string;
   semester: number;
   startDate: string;
@@ -33,6 +41,7 @@ export interface CalendarPeriodPayload {
 export interface AcademicCalendarPayload {
   academicYear: string;
   course: number;
+  educationForm: EducationForm;
   directionCode: string;
   semester: number;
   startDate: string;
@@ -45,10 +54,14 @@ export interface CalendarInfo {
   message: string;
   studyWeeks: number | null;
   teacherNorm: number;
+  taskCount: number;
+  teacherCount: number;
+  roomCount: number;
   calendars: Array<{
     directionCode: string;
     course: number;
     semester: number;
+    educationForm: EducationForm;
     studyWeeks: number;
     theoryStart: string | null;
     theoryEnd: string | null;

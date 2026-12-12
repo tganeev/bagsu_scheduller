@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График учебного процесса (ГУП)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Кастомные стили для точного совпадения с академическим стилем */
+        .gup-table th, .gup-table td {
+            border: 1px solid #d1d5db;
+            text-align: center;
+            font-size: 0.75rem;
+            padding: 2px;
+        }
+        .gup-table th {
+            background-color: #f3f4f6;
+            font-weight: 600;
+        }
+        .gup-table .month-col {
+            border-left: 2px solid #9ca3af;
+        }
+
+        /* Паттерны для периодов */
+        .bg-theory { background-color: #ffffff; }
+        .bg-session {
+            background-color: #fca5a5;
+            background-image: repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(255,255,255,0.5) 2px, rgba(255,255,255,0.5) 4px);
+        }
+        .bg-practice { background-color: #bfdbfe; }
+        .bg-holiday {
+            background-color: #e5e7eb;
+            background-image: radial-gradient(#9ca3af 1px, transparent 1px);
+            background-size: 4px 4px;
+        }
+
+        /* Легенда */
+        .legend-box {
+            width: 20px; height: 20px; display: inline-block; border: 1px solid #9ca3af; vertical-align: middle;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-6 font-sans text-gray-800">
+
+<div class="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-md">
+
+    <!-- Заголовок и Тулбар -->
+    <div class="flex justify-between items-start mb-6 border-b pb-4">
+        <div>
+            <h1 class="text-2xl font-bold mb-1">График учебного процесса</h1>
+            <p class="text-sm text-gray-500">2026/2027 учебный год · Очная форма обучения</p>
+        </div>
+        <div class="flex gap-4 items-center">
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Направление / Курс</label>
+                <select class="border p-2 rounded text-sm bg-white min-w-[250px]">
+                    <option>38.03.04 ГМУ - 1 курс</option>
+                    <option>38.03.04 ГМУ - 2 курс</option>
+                    <option>40.03.01 Юриспруденция - 1 курс</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Форма обучения</label>
+                <select class="border p-2 rounded text-sm bg-white">
+                    <option>Очная</option>
+                    <option>Заочная</option>
+                    <option>Очно-заочная</option>
+                </select>
+            </div>
+            <button class="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 mt-4 font-medium shadow-sm transition-colors">
+                <i class="fas fa-print mr-2"></i>Печать / Экспорт
+            </button>
+        </div>
+    </div>
+
+    <!-- Основная таблица ГУП -->
+    <div class="overflow-x-auto mb-8">
+        <table class="w-full gup-table border-collapse">
+            <thead>
+            <!-- Строка месяцев -->
+            <tr>
+                <th rowspan="2" class="w-48 bg-gray-200">Семестр / Период</th>
+                <th colspan="4" class="month-col">Сентябрь</th>
+                <th colspan="4" class="month-col">Октябрь</th>
+                <th colspan="4" class="month-col">Ноябрь</th>
+                <th colspan="4" class="month-col">Декабрь</th>
+                <th colspan="4" class="month-col">Январь</th>
+                <th colspan="4" class="month-col">Февраль</th>
+                <th colspan="4" class="month-col">Март</th>
+                <th colspan="4" class="month-col">Апрель</th>
+                <th colspan="4" class="month-col">Май</th>
+                <th colspan="4" class="month-col">Июнь</th>
+            </tr>
+            <!-- Строка недель -->
+            <tr class="text-xs text-gray-500 bg-gray-50">
+                <th class="month-col">1</th><th>2</th><th>3</th><th>4</th>
+                <th class="month-col">5</th><th>6</th><th>7</th><th>8</th>
+                <th class="month-col">9</th><th>10</th><th>11</th><th>12</th>
+                <th class="month-col">13</th><th>14</th><th>15</th><th>16</th>
+                <th class="month-col">17</th><th>18</th><th>19</th><th>20</th>
+                <th class="month-col">21</th><th>22</th><th>23</th><th>24</th>
+                <th class="month-col">25</th><th>26</th><th>27</th><th>28</th>
+                <th class="month-col">29</th><th>30</th><th>31</th><th>32</th>
+                <th class="month-col">33</th><th>34</th><th>35</th><th>36</th>
+                <th class="month-col">37</th><th>38</th><th>39</th><th>40</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- 1 КУРС -->
+            <tr>
+                <td class="text-left font-semibold bg-gray-50 pl-2">1 курс</td>
+                <!-- Сентябрь (1-4) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Октябрь (5-8) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Ноябрь (9-12) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-holiday"></td><td class="bg-theory"></td>
+                <!-- Декабрь (13-16) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-session"></td>
+                <!-- Январь (17-20) - Сессия и каникулы -->
+                <td class="bg-session month-col"></td><td class="bg-holiday"></td><td class="bg-holiday"></td><td class="bg-holiday"></td>
+                <!-- Февраль (21-24) - Начало весеннего семестра -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Март (25-28) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Апрель (29-32) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Май (33-36) -->
+                <td class="bg-theory month-col"></td><td class="bg-theory"></td><td class="bg-theory"></td><td class="bg-theory"></td>
+                <!-- Июнь (37-40) -->
+                <td class="bg-practice month-col"></td><td class="bg-practice"></td><td class="bg-session"></td><td class="bg-session"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Легенда -->
+    <div class="flex gap-6 mb-8 text-sm items-center bg-gray-50 p-4 rounded border">
+        <div class="flex items-center gap-2">
+            <span class="legend-box bg-theory"></span> Теоретическое обучение
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="legend-box bg-session"></span> Экзаменационная сессия
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="legend-box bg-practice"></span> Практика
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="legend-box bg-holiday"></span> Каникулы / Праздники
+        </div>
+    </div>
+
+    <!-- Настройка периодов (Ручной ввод) -->
+    <div class="border-t pt-6">
+        <h2 class="text-lg font-semibold mb-4">Настройка периодов (Ручной ввод)</h2>
+        <div class="grid grid-cols-1 gap-4">
+
+            <!-- Таблица периодов -->
+            <table class="w-full text-sm text-left border">
+                <thead class="bg-gray-100 border-b text-xs uppercase text-gray-600">
+                <tr>
+                    <th class="px-4 py-3">Тип периода</th>
+                    <th class="px-4 py-3">Дата начала</th>
+                    <th class="px-4 py-3">Дата окончания</th>
+                    <th class="px-4 py-3">Кол-во недель</th>
+                    <th class="px-4 py-3 text-right">Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                <!-- Осень -->
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-2 font-medium">Теория (Осень)</td>
+                    <td class="px-4 py-2"><input type="date" value="2026-09-01" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2"><input type="date" value="2026-12-20" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2 text-center">16</td>
+                    <td class="px-4 py-2 text-right"><button class="text-red-500 hover:underline">Удалить</button></td>
+                </tr>
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-2 font-medium">Сессия (Осень)</td>
+                    <td class="px-4 py-2"><input type="date" value="2026-12-21" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2"><input type="date" value="2027-01-10" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2 text-center">3</td>
+                    <td class="px-4 py-2 text-right"><button class="text-red-500 hover:underline">Удалить</button></td>
+                </tr>
+                <!-- Весна -->
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-2 font-medium">Теория (Весна)</td>
+                    <td class="px-4 py-2"><input type="date" value="2027-02-08" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2"><input type="date" value="2027-05-31" class="border p-1 rounded text-sm"></td>
+                    <td class="px-4 py-2 text-center">16</td>
+                    <td class="px-4 py-2 text-right"><button class="text-red-500 hover:underline">Удалить</button></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <!-- Кнопка добавления -->
+            <div class="mt-2">
+                <button class="flex items-center gap-2 text-sm text-blue-600 font-medium hover:bg-blue-50 px-3 py-2 rounded border border-blue-200 transition-colors">
+                    <i class="fas fa-plus"></i> Добавить новый период
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Кнопки сохранения -->
+    <div class="mt-8 flex justify-end gap-3 border-t pt-6">
+        <button class="px-6 py-2 border rounded text-gray-700 hover:bg-gray-50 font-medium">Отмена</button>
+        <button class="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-medium shadow-sm flex items-center gap-2">
+            <i class="fas fa-save"></i> Утвердить график
+        </button>
+    </div>
+
+</div>
+
+</body>
+</html>
