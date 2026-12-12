@@ -13,25 +13,36 @@ public class GeneratorResult {
     private List<String> unplacedConstraints;
     private UUID versionId;
     private String versionName;
+    private int mergedCount;
+    private java.util.Map<String, Integer> unplacedReasons;
 
     public GeneratorResult() {}
 
     public GeneratorResult(int generatedCount, int conflictsCount, int unplacedCount,
                            List<String> unplaced, String message) {
-        this(generatedCount, conflictsCount, unplacedCount, unplaced, message, List.of(), List.of());
+        this(generatedCount, conflictsCount, unplacedCount, unplaced, message, List.of(), List.of(), null, null, 0, java.util.Map.of());
     }
 
     public GeneratorResult(int generatedCount, int conflictsCount, int unplacedCount,
                            List<String> unplaced, String message,
                            List<String> appliedConstraints, List<String> unplacedConstraints) {
         this(generatedCount, conflictsCount, unplacedCount, unplaced, message,
-                appliedConstraints, unplacedConstraints, null, null);
+                appliedConstraints, unplacedConstraints, null, null, 0, java.util.Map.of());
     }
 
     public GeneratorResult(int generatedCount, int conflictsCount, int unplacedCount,
                            List<String> unplaced, String message,
                            List<String> appliedConstraints, List<String> unplacedConstraints,
                            UUID versionId, String versionName) {
+        this(generatedCount, conflictsCount, unplacedCount, unplaced, message,
+                appliedConstraints, unplacedConstraints, versionId, versionName, 0, java.util.Map.of());
+    }
+
+    public GeneratorResult(int generatedCount, int conflictsCount, int unplacedCount,
+                           List<String> unplaced, String message,
+                           List<String> appliedConstraints, List<String> unplacedConstraints,
+                           UUID versionId, String versionName,
+                           int mergedCount, java.util.Map<String, Integer> unplacedReasons) {
         this.generatedCount = generatedCount;
         this.conflictsCount = conflictsCount;
         this.unplacedCount = unplacedCount;
@@ -41,6 +52,8 @@ public class GeneratorResult {
         this.unplacedConstraints = unplacedConstraints;
         this.versionId = versionId;
         this.versionName = versionName;
+        this.mergedCount = mergedCount;
+        this.unplacedReasons = unplacedReasons;
     }
 
     public int generatedCount() { return generatedCount; }
@@ -52,6 +65,8 @@ public class GeneratorResult {
     public List<String> unplacedConstraints() { return unplacedConstraints; }
     public UUID versionId() { return versionId; }
     public String versionName() { return versionName; }
+    public int mergedCount() { return mergedCount; }
+    public java.util.Map<String, Integer> unplacedReasons() { return unplacedReasons; }
 
     public int getGeneratedCount() { return generatedCount; }
     public void setGeneratedCount(int generatedCount) { this.generatedCount = generatedCount; }
@@ -71,4 +86,8 @@ public class GeneratorResult {
     public void setVersionId(UUID versionId) { this.versionId = versionId; }
     public String getVersionName() { return versionName; }
     public void setVersionName(String versionName) { this.versionName = versionName; }
+    public int getMergedCount() { return mergedCount; }
+    public void setMergedCount(int mergedCount) { this.mergedCount = mergedCount; }
+    public java.util.Map<String, Integer> getUnplacedReasons() { return unplacedReasons; }
+    public void setUnplacedReasons(java.util.Map<String, Integer> unplacedReasons) { this.unplacedReasons = unplacedReasons; }
 }

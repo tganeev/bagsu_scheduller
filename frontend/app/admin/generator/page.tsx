@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchApi, scheduleApi } from "@/lib/api";
 import { shiftWeek } from "@/lib/date";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
+import type { CalendarInfo } from "@/types/academicCalendar";
 
 interface GeneratorResult {
   generatedCount: number;
@@ -15,6 +16,8 @@ interface GeneratorResult {
   message: string;
   versionId?: string | null;
   versionName?: string | null;
+  mergedCount?: number;
+  unplacedReasons?: Record<string, number>;
 }
 
 export default function GeneratorPage() {
@@ -32,6 +35,8 @@ export default function GeneratorPage() {
   const [avoidGroupConflicts, setAvoidGroupConflicts] = useState(true);
   const [respectRoomTypes, setRespectRoomTypes] = useState(true);
   const [respectTeacherNorm, setRespectTeacherNorm] = useState(true);
+  const [groupLecturesIntoStreams, setGroupLecturesIntoStreams] = useState(true);
+  const [maxPairsPerDayPerGroup, setMaxPairsPerDayPerGroup] = useState("5");
   const [maxLessonsPerDay, setMaxLessonsPerDay] = useState("5");
   const [forbiddenDay, setForbiddenDay] = useState("");
   const [forbiddenTeacher, setForbiddenTeacher] = useState("");
@@ -41,6 +46,33 @@ export default function GeneratorPage() {
 
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+
+  const calendarInfoQuery = useQuery({
+    queryKey: [
+      "generator-calendar-info",
+      startDate,
+      endDate,
+      selectedFaculties.join(","),
+      selectedCourses.join(","),
+      selectedLevels.join(","),
+      selectedStudyForms.join(","),
+    ],
+    queryFn: () =>
+      fetchApi<CalendarInfo>("/admin/generator/calendar-info", {
+        method: "POST",
+        body: JSON.stringify({
+          faculties: selectedFaculties,
+          courses: selectedCourses,
+          levels: selectedLevels,
+          studyForms: selectedStudyForms,
+          startDate,
+          endDate,
+        }),
+      }),
+    enabled: Boolean(startDate && endDate && endDate >= startDate),
+  });
+  const calendarInfo = calendarInfoQuery.data;
+  const calendarBlocked = calendarInfo?.allowed === false;
 
   const faculties = useMemo(
     () => Array.from(new Set(groups.map((g) => g.faculty))).filter(Boolean).sort((a, b) => a.localeCompare(b, "ru")),
@@ -89,6 +121,8 @@ export default function GeneratorPage() {
           avoidGroupConflicts,
           respectRoomTypes,
           respectTeacherNorm,
+          groupLecturesIntoStreams,
+          maxPairsPerDayPerGroup: Number(maxPairsPerDayPerGroup) || 5,
           constraints,
         }),
       });
@@ -145,6 +179,17 @@ export default function GeneratorPage() {
                   <button type="button" onClick={() => shiftPeriod(-1)} className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100">← Предыдущая неделя</button>
                   <button type="button" onClick={() => shiftPeriod(1)} className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100">Следующая неделя →</button>
                 </div>
+                {calendarInfoQuery.isFetching ? (
+                  <div className="mt-2 text-xs text-gray-500">Проверка учебного календаря…</div>
+                ) : calendarInfo ? (
+                  <div className={`mt-2 rounded-md border p-2 text-xs ${
+                    calendarInfo.allowed
+                      ? "border-green-200 bg-green-50 text-green-800"
+                      : "border-red-200 bg-red-50 text-red-700"
+                  }`}>
+                    {calendarInfo.message}
+                  </div>
+                ) : null}
                 {!periodValid ? (
                   <div className="mt-2 text-xs text-red-600">Дата окончания не может быть раньше даты начала.</div>
                 ) : null}
@@ -218,7 +263,8 @@ export default function GeneratorPage() {
                         [avoidRoomConflicts, setAvoidRoomConflicts, "Исключать конфликты аудиторий"],
                         [avoidGroupConflicts, setAvoidGroupConflicts, "Исключать конфликты групп"],
                         [respectRoomTypes, setRespectRoomTypes, "Учитывать типы аудиторий (спортзал для физкультуры)"],
-                        [respectTeacherNorm, setRespectTeacherNorm, "Учитывать норму нагрузки преподавателя (не более max пар/нед.)"],
+                        [respectTeacherNorm, setRespectTeacherNorm, "Учитывать норму нагрузки преподавателя (max пар/нед.)"],
+                        [groupLecturesIntoStreams, setGroupLecturesIntoStreams, "Объединять одинаковые лекции в потоки (одна пара для нескольких групп)"],
                       ].map(([value, setter, label], i) => (
                         <label key={i} className="flex items-center gap-2">
                           <input type="checkbox" checked={value as boolean} onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)} />
@@ -229,11 +275,17 @@ export default function GeneratorPage() {
                   </div>
 
                   <div>
-                    <div className="mb-2 font-medium text-gray-900">Мягкие правила (можно ослабить при нехватке слотов)</div>
-                    <label className="block">
-                      <span className="mb-1 block text-xs text-gray-600">Максимум пар у группы в день</span>
-                      <input value={maxLessonsPerDay} onChange={(e) => setMaxLessonsPerDay(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
-                    </label>
+                    <div className="mb-2 font-medium text-gray-900">Мягкие/настраиваемые правила</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">Максимум пар у группы в день (жёсткий лимит)</span>
+                        <input value={maxPairsPerDayPerGroup} onChange={(e) => setMaxPairsPerDayPerGroup(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-gray-600">Мягкий лимит пар у группы в день</span>
+                        <input value={maxLessonsPerDay} onChange={(e) => setMaxLessonsPerDay(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                    </div>
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
                       <label className="block">
                         <span className="mb-1 block text-xs text-gray-600">Не ставить преподавателя</span>
@@ -272,7 +324,7 @@ export default function GeneratorPage() {
               <button
                 type="button"
                 onClick={() => generateMutation.mutate()}
-                disabled={generateMutation.isPending || !periodValid}
+                disabled={generateMutation.isPending || !periodValid || calendarBlocked}
                 className="w-full rounded-md bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 {generateMutation.isPending ? "Генерация…" : "Сгенерировать расписание"}
@@ -298,8 +350,9 @@ export default function GeneratorPage() {
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-4">
                   <div className="rounded-md bg-green-50 p-3"><div className="text-xs text-green-700">Сгенерировано</div><div className="text-2xl font-bold text-green-800">{result.generatedCount}</div></div>
+                  <div className="rounded-md bg-indigo-50 p-3"><div className="text-xs text-indigo-700">Объединено в потоки</div><div className="text-2xl font-bold text-indigo-800">{result.mergedCount ?? 0}</div></div>
                   <div className="rounded-md bg-blue-50 p-3"><div className="text-xs text-blue-700">Конфликты</div><div className="text-2xl font-bold text-blue-800">{result.conflictsCount}</div></div>
                   <div className="rounded-md bg-amber-50 p-3"><div className="text-xs text-amber-700">Не размещено</div><div className="text-2xl font-bold text-amber-800">{result.unplacedCount}</div></div>
                 </div>
@@ -309,13 +362,23 @@ export default function GeneratorPage() {
                   </div>
                 ) : null}
                 <div className="text-sm text-gray-700">{result.message}</div>
-                {result.unplaced.length > 0 ? (
+                {result.unplacedReasons && Object.keys(result.unplacedReasons).length > 0 ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
-                    <div className="text-sm font-medium text-amber-800">Неразмещенные пары</div>
+                    <div className="text-sm font-medium text-amber-800">Причины неразмещения</div>
+                    <ul className="mt-2 list-disc pl-5 text-sm text-amber-800">
+                      {Object.entries(result.unplacedReasons).map(([reason, count]) => (
+                        <li key={reason}>{reason}: {count}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {result.unplaced.length > 0 ? (
+                  <details className="rounded-md border border-amber-200 bg-amber-50 p-3">
+                    <summary className="cursor-pointer text-sm font-medium text-amber-800">Неразмещенные пары ({result.unplaced.length})</summary>
                     <ul className="mt-2 list-disc pl-5 text-sm text-amber-800">
                       {result.unplaced.map((item, i) => <li key={i}>{item}</li>)}
                     </ul>
-                  </div>
+                  </details>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   <Link href={builderHref} className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">

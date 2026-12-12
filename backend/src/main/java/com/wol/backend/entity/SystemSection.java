@@ -8,6 +8,7 @@ public enum SystemSection {
     ROOMS("Аудитории"),
     TIME_SLOTS("Временные слоты"),
     CURRICULUM("Учебные планы"),
+    ACADEMIC_CALENDAR("График учебного процесса"),
     WORKLOAD("Нагрузка"),
     GENERATOR("Генератор расписания"),
     AI_ASSISTANT("AI Ассистент"),

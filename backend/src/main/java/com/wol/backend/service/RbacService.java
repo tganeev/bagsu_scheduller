@@ -338,6 +338,7 @@ public class RbacService {
                 SystemSection.ROOMS,
                 SystemSection.TIME_SLOTS,
                 SystemSection.CURRICULUM,
+                SystemSection.ACADEMIC_CALENDAR,
                 SystemSection.GENERATOR,
                 SystemSection.AI_ASSISTANT,
                 SystemSection.SCHEDULE_BUILDER
@@ -346,6 +347,7 @@ public class RbacService {
                 SystemSection.DASHBOARD,
                 SystemSection.GROUPS,
                 SystemSection.CURRICULUM,
+                SystemSection.ACADEMIC_CALENDAR,
                 SystemSection.WORKLOAD
         )));
         roles.put("TEACHER", new RoleDefinition("Преподаватель", EnumSet.of(

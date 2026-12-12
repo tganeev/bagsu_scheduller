@@ -21,6 +21,8 @@ public class GeneratorRequest {
     private boolean avoidGroupConflicts = true;
     private boolean respectRoomTypes = true;
     private boolean respectTeacherNorm = true;
+    private boolean groupLecturesIntoStreams = true;
+    private Integer maxPairsPerDayPerGroup = 5;
     private Map<String, Object> constraints;
 
     public GeneratorRequest() {}
@@ -52,6 +54,8 @@ public class GeneratorRequest {
     public boolean avoidGroupConflicts() { return avoidGroupConflicts; }
     public boolean respectRoomTypes() { return respectRoomTypes; }
     public boolean respectTeacherNorm() { return respectTeacherNorm; }
+    public boolean groupLecturesIntoStreams() { return groupLecturesIntoStreams; }
+    public Integer maxPairsPerDayPerGroup() { return maxPairsPerDayPerGroup; }
     public Map<String, Object> constraints() { return constraints; }
 
     public String getFaculty() { return faculty; }
@@ -88,6 +92,10 @@ public class GeneratorRequest {
     public void setRespectRoomTypes(boolean respectRoomTypes) { this.respectRoomTypes = respectRoomTypes; }
     public boolean isRespectTeacherNorm() { return respectTeacherNorm; }
     public void setRespectTeacherNorm(boolean respectTeacherNorm) { this.respectTeacherNorm = respectTeacherNorm; }
+    public boolean isGroupLecturesIntoStreams() { return groupLecturesIntoStreams; }
+    public void setGroupLecturesIntoStreams(boolean groupLecturesIntoStreams) { this.groupLecturesIntoStreams = groupLecturesIntoStreams; }
+    public Integer getMaxPairsPerDayPerGroup() { return maxPairsPerDayPerGroup; }
+    public void setMaxPairsPerDayPerGroup(Integer maxPairsPerDayPerGroup) { this.maxPairsPerDayPerGroup = maxPairsPerDayPerGroup; }
     public Map<String, Object> getConstraints() { return constraints; }
     public void setConstraints(Map<String, Object> constraints) { this.constraints = constraints; }
 }

@@ -18,6 +18,7 @@ const menu = [
   { href: "/admin/rooms", label: "Аудитории", icon: "🚪", section: "ROOMS" },
   { href: "/admin/time-slots", label: "Временные слоты", icon: "⏰", section: "TIME_SLOTS" },
   { href: "/admin/curriculum", label: "Учебные планы", icon: "📋", section: "CURRICULUM" },
+  { href: "/admin/academic-calendar", label: "График учебного процесса", icon: "🗓️", section: "ACADEMIC_CALENDAR" },
   { href: "/admin/workload", label: "Нагрузка", icon: "⚖️", section: "WORKLOAD" },
   { href: "/admin/generator", label: "Генератор расписания", icon: "✨", section: "GENERATOR" },
   { href: "/admin/ai-assistant", label: "AI Ассистент", icon: "🤖", section: "AI_ASSISTANT" },

@@ -71,11 +71,13 @@ public class DataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         dropLegacyRoleConstraint();
+        dropLegacySectionConstraint();
         seedAdmin();
     }
 
     public synchronized void generateMockData() {
         dropLegacyRoleConstraint();
+        dropLegacySectionConstraint();
         seedAdmin();
         seedDirectories();
         seedCurriculum();
@@ -89,6 +91,13 @@ public class DataSeeder implements ApplicationRunner {
         }
         try {
             jdbcTemplate.execute("UPDATE student_groups SET education_level = 'BACHELOR' WHERE education_level IS NULL");
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void dropLegacySectionConstraint() {
+        try {
+            jdbcTemplate.execute("ALTER TABLE role_access DROP CONSTRAINT IF EXISTS role_access_section_code_check");
         } catch (RuntimeException ignored) {
         }
     }
