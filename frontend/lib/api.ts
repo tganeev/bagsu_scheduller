@@ -143,6 +143,19 @@ export const scheduleApi = {
     return fetchApi<ScheduleGraphResponse>(`/admin/schedule/graph${suffix}`);
   },
 
+  getJointLectureCandidates: (versionId?: string) => {
+    const params = new URLSearchParams();
+    if (versionId) params.set("versionId", versionId);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    return fetchApi<import("@/types/schedule").JointLectureCandidate[]>(`/admin/schedule/graph/joint-lectures${suffix}`);
+  },
+
+  mergeJointLecture: (entryIds: string[]) =>
+    fetchApi<import("@/types/schedule").JointLectureCandidate>("/admin/schedule/joint-lectures/merge", {
+      method: "POST",
+      body: JSON.stringify({ entryIds }),
+    }),
+
   publishVersion: (versionId: string) =>
     fetchApi<PublishResponse>(`/schedule/versions/${versionId}/publish`, { method: "POST" }),
 

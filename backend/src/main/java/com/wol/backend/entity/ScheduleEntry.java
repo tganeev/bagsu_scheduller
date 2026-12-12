@@ -54,6 +54,10 @@ public class ScheduleEntry {
     @Enumerated(EnumType.STRING)
     private ScheduleStatus status = ScheduleStatus.DRAFT;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "joint_lecture_id")
+    private JointLecture jointLecture;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public ScheduleVersion getVersion() { return version; }
@@ -74,4 +78,6 @@ public class ScheduleEntry {
     public void setLessonType(LessonType lessonType) { this.lessonType = lessonType; }
     public ScheduleStatus getStatus() { return status; }
     public void setStatus(ScheduleStatus status) { this.status = status; }
+    public JointLecture getJointLecture() { return jointLecture; }
+    public void setJointLecture(JointLecture jointLecture) { this.jointLecture = jointLecture; }
 }

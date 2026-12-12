@@ -124,10 +124,31 @@ export interface ScheduleGraphEdge {
   label: string;
 }
 
+export interface ScheduleGraphConflictHub {
+  id: string;
+  label: string;
+  resourceLabels: string[];
+  entryIds: string[];
+}
+
 export interface ScheduleGraphResponse {
   versionId: string | null;
   versionName: string | null;
   versionStatus: ScheduleStatus | null;
   nodes: ScheduleGraphNode[];
   edges: ScheduleGraphEdge[];
+  conflictHubs?: ScheduleGraphConflictHub[];
+}
+
+export interface JointLectureCandidate {
+  key: string;
+  label: string;
+  subjectName: string;
+  teacherName: string;
+  roomName: string;
+  date: string;
+  pairNumber: number | null;
+  time: string;
+  entryIds: string[];
+  groupNames: string[];
 }

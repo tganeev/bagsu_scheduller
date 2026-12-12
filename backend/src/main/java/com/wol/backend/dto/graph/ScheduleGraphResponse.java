@@ -8,6 +8,8 @@ public record ScheduleGraphResponse(
         String versionName,
         String versionStatus,
         List<ScheduleGraphNode> nodes,
-        List<ScheduleGraphEdge> edges
+        List<ScheduleGraphEdge> edges,
+        List<ScheduleGraphConflictHub> conflictHubs,
+        List<ScheduleGraphConflictHub> conflictHub
 ) {
 }

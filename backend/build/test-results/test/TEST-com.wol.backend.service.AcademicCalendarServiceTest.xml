@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.AcademicCalendarServiceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T15:45:00.758Z" hostname="kk-c6.ufa.21-school.ru" time="0.086">
+<testsuite name="com.wol.backend.service.AcademicCalendarServiceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T16:11:54.166Z" hostname="kk-c6.ufa.21-school.ru" time="0.06">
   <properties/>
-  <testcase name="groupStudyFormLabelsMapToEducationForms()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.009"/>
-  <testcase name="rejectsCalendarPeriodsWithGaps()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.016"/>
-  <testcase name="seededPartTimeCalendarUsesPartTimeEducationForm()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.012"/>
-  <testcase name="weeklyTailIsDistributedToFourthEighthTwelfthAndSixteenthWeeks()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.004"/>
-  <testcase name="rejectsOverlappingCalendarPeriods()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.007"/>
-  <testcase name="seededFirstSemesterHasSixteenTheoryWeeksAndExcludesSessionDates()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.014"/>
-  <system-out><![CDATA[2026-12-12T20:45:00.759+05:00  INFO 4030961 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.AcademicCalendarServiceTest]: AcademicCalendarServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-12T20:45:00.773+05:00  INFO 4030961 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.AcademicCalendarServiceTest
-2026-12-12T20:45:00.774+05:00  INFO 4030961 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.AcademicCalendarServiceTest]: AcademicCalendarServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-12T20:45:00.774+05:00  INFO 4030961 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.AcademicCalendarServiceTest
+  <testcase name="groupStudyFormLabelsMapToEducationForms()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.006"/>
+  <testcase name="rejectsCalendarPeriodsWithGaps()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.01"/>
+  <testcase name="seededPartTimeCalendarUsesPartTimeEducationForm()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.01"/>
+  <testcase name="weeklyTailIsDistributedToFourthEighthTwelfthAndSixteenthWeeks()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.002"/>
+  <testcase name="rejectsOverlappingCalendarPeriods()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.005"/>
+  <testcase name="seededFirstSemesterHasSixteenTheoryWeeksAndExcludesSessionDates()" classname="com.wol.backend.service.AcademicCalendarServiceTest" time="0.01"/>
+  <system-out><![CDATA[2026-12-12T21:11:54.167+05:00  INFO 4040431 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.AcademicCalendarServiceTest]: AcademicCalendarServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-12T21:11:54.176+05:00  INFO 4040431 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.AcademicCalendarServiceTest
+2026-12-12T21:11:54.177+05:00  INFO 4040431 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.AcademicCalendarServiceTest]: AcademicCalendarServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-12T21:11:54.177+05:00  INFO 4040431 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.AcademicCalendarServiceTest
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

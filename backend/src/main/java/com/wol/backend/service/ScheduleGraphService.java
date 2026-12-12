@@ -1,8 +1,12 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.graph.JointLectureCandidate;
+import com.wol.backend.dto.graph.ScheduleGraphConflictHub;
 import com.wol.backend.dto.graph.ScheduleGraphEdge;
 import com.wol.backend.dto.graph.ScheduleGraphNode;
 import com.wol.backend.dto.graph.ScheduleGraphResponse;
+import com.wol.backend.entity.JointLecture;
+import com.wol.backend.repository.JointLectureRepository;
 import com.wol.backend.entity.Group;
 import com.wol.backend.entity.Room;
 import com.wol.backend.entity.ScheduleEntry;
@@ -35,20 +39,23 @@ public class ScheduleGraphService {
     private final ScheduleEntryRepository scheduleEntryRepository;
     private final ScheduleVersionRepository scheduleVersionRepository;
     private final TeacherReportRepository teacherReportRepository;
+    private final JointLectureRepository jointLectureRepository;
 
     public ScheduleGraphService(ScheduleEntryRepository scheduleEntryRepository,
                                 ScheduleVersionRepository scheduleVersionRepository,
-                                TeacherReportRepository teacherReportRepository) {
+                                TeacherReportRepository teacherReportRepository,
+                                JointLectureRepository jointLectureRepository) {
         this.scheduleEntryRepository = scheduleEntryRepository;
         this.scheduleVersionRepository = scheduleVersionRepository;
         this.teacherReportRepository = teacherReportRepository;
+        this.jointLectureRepository = jointLectureRepository;
     }
 
     @Transactional(readOnly = true)
     public ScheduleGraphResponse build(UUID versionId) {
         ScheduleVersion version = resolveVersion(versionId);
         if (version == null) {
-            return new ScheduleGraphResponse(null, null, null, List.of(), List.of());
+            return new ScheduleGraphResponse(null, null, null, List.of(), List.of(), List.of(), List.of());
         }
 
         List<ScheduleEntry> entries = scheduleEntryRepository.findGraphByVersionId(version.getId());
@@ -115,12 +122,16 @@ public class ScheduleGraphService {
                 .map(entry -> toNode(entry, reports.get(entry.getId()), conflicts.get(entry.getId())))
                 .toList();
 
+        List<ScheduleGraphConflictHub> hubs = buildHubs(entries);
+
         return new ScheduleGraphResponse(
                 version.getId(),
                 version.getName(),
                 version.getStatus() == null ? null : version.getStatus().name(),
                 nodes,
-                new ArrayList<>(edges.values())
+                new ArrayList<>(edges.values()),
+                hubs,
+                hubs
         );
     }
 
@@ -136,6 +147,7 @@ public class ScheduleGraphService {
 
     private List<String> conflictReasons(ScheduleEntry entry, ScheduleEntry other) {
         List<String> reasons = new ArrayList<>();
+        if (sameJointLecture(entry, other)) return reasons;
         if (same(entry.getTeacher(), other.getTeacher())) {
             reasons.add("Преподаватель " + teacherName(entry.getTeacher()) + " уже занят: " + entryRef(other));
         }
@@ -150,6 +162,7 @@ public class ScheduleGraphService {
 
     private List<String> conflictSummary(ScheduleEntry left, ScheduleEntry right) {
         List<String> reasons = new ArrayList<>();
+        if (sameJointLecture(left, right)) return reasons;
         if (same(left.getTeacher(), right.getTeacher())) {
             reasons.add("Преподаватель: " + teacherName(left.getTeacher()));
         }
@@ -160,6 +173,161 @@ public class ScheduleGraphService {
             reasons.add("Группа: " + groupName(left.getGroup()));
         }
         return reasons;
+    }
+
+    private boolean sameJointLecture(ScheduleEntry left, ScheduleEntry right) {
+        return left.getJointLecture() != null
+                && left.getJointLecture().getId() != null
+                && right.getJointLecture() != null
+                && left.getJointLecture().getId().equals(right.getJointLecture().getId());
+    }
+
+    private List<ScheduleGraphConflictHub> buildHubs(List<ScheduleEntry> entries) {
+        Map<String, List<ScheduleEntry>> buckets = new LinkedHashMap<>();
+        for (ScheduleEntry entry : entries) {
+            buckets.computeIfAbsent(bucketKey(entry), key -> new ArrayList<>()).add(entry);
+        }
+        List<ScheduleGraphConflictHub> hubs = new ArrayList<>();
+        for (List<ScheduleEntry> bucket : buckets.values()) {
+            for (int i = 0; i < bucket.size(); i++) {
+                for (int j = i + 1; j < bucket.size(); j++) {
+                    if (conflictSummary(bucket.get(i), bucket.get(j)).isEmpty()) {
+                        continue;
+                    }
+                    hubs.add(buildHub(bucket));
+                    i = bucket.size();
+                    break;
+                }
+            }
+        }
+        return hubs;
+    }
+
+    private ScheduleGraphConflictHub buildHub(List<ScheduleEntry> bucket) {
+        ScheduleEntry first = bucket.get(0);
+        String time = first.getTimeSlot() == null ? "" : first.getTimeSlot().getStartTime() + "-" + first.getTimeSlot().getEndTime();
+        List<String> resourceLabels = new ArrayList<>();
+        String teacher = commonTeacher(bucket);
+        String room = commonRoom(bucket);
+        if (teacher != null) resourceLabels.add(teacher);
+        if (room != null) resourceLabels.add("Ауд. " + room);
+        if (!time.isBlank()) resourceLabels.add(time);
+        String label = resourceLabels.isEmpty() ? "Конфликт" : String.join(" / ", resourceLabels);
+        String id = "hub|" + bucketKey(first) + "|" + String.join("|", resourceLabels);
+        return new ScheduleGraphConflictHub(
+                id,
+                label,
+                resourceLabels,
+                bucket.stream().map(entry -> entry.getId().toString()).toList()
+        );
+    }
+
+    private String commonTeacher(List<ScheduleEntry> entries) {
+        Teacher first = entries.get(0).getTeacher();
+        if (first == null || first.getId() == null) return null;
+        boolean same = entries.stream().allMatch(e -> e.getTeacher() != null && first.getId().equals(e.getTeacher().getId()));
+        return same ? teacherName(first) : null;
+    }
+
+    private String commonRoom(List<ScheduleEntry> entries) {
+        Room first = entries.get(0).getRoom();
+        if (first == null || first.getId() == null) return null;
+        boolean same = entries.stream().allMatch(e -> e.getRoom() != null && first.getId().equals(e.getRoom().getId()));
+        return same ? roomName(first) : null;
+    }
+
+    @Transactional(readOnly = true)
+    public List<JointLectureCandidate> jointLectureCandidates(UUID versionId) {
+        ScheduleVersion version = resolveVersion(versionId);
+        if (version == null) return List.of();
+        List<ScheduleEntry> entries = scheduleEntryRepository.findGraphByVersionId(version.getId());
+        Map<String, List<ScheduleEntry>> grouped = new LinkedHashMap<>();
+        for (ScheduleEntry entry : entries) {
+            if (entry.getJointLecture() != null) continue;
+            if (entry.getSubject() == null || entry.getTeacher() == null || entry.getTimeSlot() == null || entry.getDate() == null) continue;
+            String key = entry.getDate() + "|" + entry.getTimeSlot().getId() + "|" + entry.getSubject().getId() + "|" + entry.getTeacher().getId();
+            grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(entry);
+        }
+        List<JointLectureCandidate> result = new ArrayList<>();
+        for (Map.Entry<String, List<ScheduleEntry>> item : grouped.entrySet()) {
+            List<ScheduleEntry> list = item.getValue();
+            Map<UUID, String> groups = new LinkedHashMap<>();
+            for (ScheduleEntry entry : list) {
+                if (entry.getGroup() != null && entry.getGroup().getId() != null) {
+                    groups.put(entry.getGroup().getId(), groupName(entry.getGroup()));
+                }
+            }
+            if (groups.size() < 2) continue;
+            ScheduleEntry first = list.get(0);
+            String room = commonRoom(list);
+            String time = first.getTimeSlot() == null ? "" : first.getTimeSlot().getStartTime() + "–" + first.getTimeSlot().getEndTime();
+            String label = "Общая лекция: " + groups.size() + " групп";
+            result.add(new JointLectureCandidate(
+                    item.getKey(),
+                    label,
+                    first.getSubject() == null ? "Дисциплина" : first.getSubject().getName(),
+                    teacherName(first.getTeacher()),
+                    room == null ? "Аудитория не единая" : room,
+                    first.getDate().toString(),
+                    first.getTimeSlot() == null ? null : first.getTimeSlot().getPairNumber(),
+                    time,
+                    list.stream().map(ScheduleEntry::getId).toList(),
+                    new ArrayList<>(groups.values())
+            ));
+        }
+        result.sort((a, b) -> {
+            int d = String.valueOf(a.date()).compareTo(String.valueOf(b.date()));
+            if (d != 0) return d;
+            return Integer.compare(a.pairNumber() == null ? 99 : a.pairNumber(), b.pairNumber() == null ? 99 : b.pairNumber());
+        });
+        return result;
+    }
+
+    @Transactional
+    public JointLectureCandidate mergeJointLecture(List<UUID> entryIds) {
+        if (entryIds == null || entryIds.size() < 2) {
+            throw new IllegalArgumentException("Нужно выбрать минимум 2 занятия для объединения");
+        }
+        List<ScheduleEntry> entries = scheduleEntryRepository.findAllById(entryIds);
+        if (entries.size() != new LinkedHashSet<>(entryIds).size()) {
+            throw new NotFoundException("Некоторые занятия не найдены");
+        }
+        ScheduleEntry first = entries.get(0);
+        for (ScheduleEntry entry : entries) {
+            if (entry.getVersion() == null || first.getVersion() == null || !first.getVersion().getId().equals(entry.getVersion().getId())) {
+                throw new IllegalArgumentException("Можно объединять только занятия одной версии");
+            }
+            if (entry.getDate() == null || !entry.getDate().equals(first.getDate())) {
+                throw new IllegalArgumentException("Занятия должны быть в один день");
+            }
+            if (entry.getTimeSlot() == null || first.getTimeSlot() == null || !entry.getTimeSlot().getId().equals(first.getTimeSlot().getId())) {
+                throw new IllegalArgumentException("Занятия должны быть в одном временном слоте");
+            }
+            if (entry.getSubject() == null || first.getSubject() == null || !entry.getSubject().getId().equals(first.getSubject().getId())) {
+                throw new IllegalArgumentException("Занятия должны быть по одной дисциплине");
+            }
+            if (entry.getTeacher() == null || first.getTeacher() == null || !entry.getTeacher().getId().equals(first.getTeacher().getId())) {
+                throw new IllegalArgumentException("Занятия должны быть у одного преподавателя");
+            }
+        }
+        JointLecture jointLecture = jointLectureRepository.save(new JointLecture());
+        for (ScheduleEntry entry : entries) {
+            entry.setJointLecture(jointLecture);
+        }
+        scheduleEntryRepository.saveAll(entries);
+        List<JointLectureCandidate> candidates = jointLectureCandidates(first.getVersion().getId());
+        return new JointLectureCandidate(
+                "merged|" + jointLecture.getId(),
+                "Общая лекция: " + entries.size() + " групп",
+                first.getSubject() == null ? "Дисциплина" : first.getSubject().getName(),
+                teacherName(first.getTeacher()),
+                commonRoom(entries) == null ? "Аудитория не единая" : commonRoom(entries),
+                first.getDate().toString(),
+                first.getTimeSlot() == null ? null : first.getTimeSlot().getPairNumber(),
+                first.getTimeSlot() == null ? "" : first.getTimeSlot().getStartTime() + "–" + first.getTimeSlot().getEndTime(),
+                entries.stream().map(ScheduleEntry::getId).toList(),
+                entries.stream().map(e -> groupName(e.getGroup())).distinct().toList()
+        );
     }
 
     private String entryRef(ScheduleEntry entry) {
