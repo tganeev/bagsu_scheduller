@@ -7,6 +7,7 @@ public record PublicScheduleSettingsDto(
         String defaultLevel,
         String defaultForm,
         String defaultFaculty,
+        Boolean botApiEnabled,
         List<ButtonSetting> buttons
 ) {
     public record ButtonSetting(

@@ -1,0 +1,153 @@
+{
+  "info": {
+    "name": "BAGSU Schedule — Bot API",
+    "description": "Публичное API расписания для Telegram/MAX/VK и веб-клиентов. Поддерживает format=json и format=text.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "groupId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "teacherId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "date", "value": "2026-12-14" },
+    { "key": "startDate", "value": "2026-12-14" }
+  ],
+  "item": [
+    {
+      "name": "Группы",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/bot/groups?format=json",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "bot", "groups"],
+          "query": [{ "key": "format", "value": "json" }]
+        },
+        "description": "Список групп для меню выбора. Замените format на text для готовой строки."
+      }
+    },
+    {
+      "name": "Расписание группы на день",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/bot/schedule/day?groupId={{groupId}}&date={{date}}&format=json",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "bot", "schedule", "day"],
+          "query": [
+            { "key": "groupId", "value": "{{groupId}}" },
+            { "key": "date", "value": "{{date}}" },
+            { "key": "format", "value": "json" }
+          ]
+        },
+        "description": "Расписание группы на конкретную дату."
+      }
+    },
+    {
+      "name": "Расписание группы на неделю",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/bot/schedule/week?groupId={{groupId}}&startDate={{startDate}}&format=json",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "bot", "schedule", "week"],
+          "query": [
+            { "key": "groupId", "value": "{{groupId}}" },
+            { "key": "startDate", "value": "{{startDate}}" },
+            { "key": "format", "value": "json" }
+          ]
+        },
+        "description": "Расписание группы на неделю. startDate — любая дата внутри нужной недели."
+      }
+    },
+    {
+      "name": "Расписание преподавателя на день",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/public/bot/schedule/teacher?teacherId={{teacherId}}&date={{date}}&format=json",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "public", "bot", "schedule", "teacher"],
+          "query": [
+            { "key": "teacherId", "value": "{{teacherId}}" },
+            { "key": "date", "value": "{{date}}" },
+            { "key": "format", "value": "json" }
+          ]
+        },
+        "description": "Расписание преподавателя на конкретную дату."
+      }
+    },
+    {
+      "name": "Текстовые ответы для чат-бота",
+      "item": [
+        {
+          "name": "Группы (text)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/bot/groups?format=text",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "bot", "groups"],
+              "query": [{ "key": "format", "value": "text" }]
+            }
+          }
+        },
+        {
+          "name": "День группы (text)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/bot/schedule/day?groupId={{groupId}}&date={{date}}&format=text",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "bot", "schedule", "day"],
+              "query": [
+                { "key": "groupId", "value": "{{groupId}}" },
+                { "key": "date", "value": "{{date}}" },
+                { "key": "format", "value": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Неделя группы (text)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/bot/schedule/week?groupId={{groupId}}&startDate={{startDate}}&format=text",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "bot", "schedule", "week"],
+              "query": [
+                { "key": "groupId", "value": "{{groupId}}" },
+                { "key": "startDate", "value": "{{startDate}}" },
+                { "key": "format", "value": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "День преподавателя (text)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/bot/schedule/teacher?teacherId={{teacherId}}&date={{date}}&format=text",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "bot", "schedule", "teacher"],
+              "query": [
+                { "key": "teacherId", "value": "{{teacherId}}" },
+                { "key": "date", "value": "{{date}}" },
+                { "key": "format", "value": "text" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

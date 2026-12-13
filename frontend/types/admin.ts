@@ -173,5 +173,6 @@ export interface PublicScheduleSettings {
   defaultLevel: "" | "BACHELOR" | "MASTER";
   defaultForm: "" | "Очная" | "Заочная" | "Очно-заочная";
   defaultFaculty: string;
+  botApiEnabled: boolean;
   buttons: PublicScheduleButtonSetting[];
 }

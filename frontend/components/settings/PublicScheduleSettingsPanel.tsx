@@ -35,6 +35,7 @@ function Form({ initial }: { initial: PublicScheduleSettings }) {
   const [defaultLevel, setDefaultLevel] = useState(initial.defaultLevel);
   const [defaultForm, setDefaultForm] = useState(initial.defaultForm);
   const [defaultFaculty, setDefaultFaculty] = useState(initial.defaultFaculty);
+  const [botApiEnabled, setBotApiEnabled] = useState(initial.botApiEnabled ?? true);
   const [buttons, setButtons] = useState<PublicScheduleButtonSetting[]>(initial.buttons ?? []);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -101,6 +102,23 @@ function Form({ initial }: { initial: PublicScheduleSettings }) {
       </div>
 
       <div className="mt-6 border-t border-[#e5e7eb] pt-5">
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={botApiEnabled}
+            onChange={(e) => setBotApiEnabled(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[#d1d5db] text-[#3b82f6] focus:ring-[#3b82f6]"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-[#111827]">Bot API для чат-ботов</span>
+            <span className="mt-1 block text-xs text-[#6b7280]">
+              Разрешает публичные запросы к `/api/public/bot/**`. При выключении API отвечает 403.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="mt-6 border-t border-[#e5e7eb] pt-5">
         <h3 className="text-sm font-semibold text-[#111827]">Кнопки на главной странице</h3>
         <p className="mt-1 text-xs text-[#6b7280]">Для каждой кнопки задайте вид и фильтры, которые откроются при клике.</p>
         <div className="mt-3 overflow-x-auto">
@@ -156,7 +174,7 @@ function Form({ initial }: { initial: PublicScheduleSettings }) {
       <div className="mt-5 flex justify-end border-t border-[#e5e7eb] pt-4">
         <button
           type="button"
-          onClick={() => { setNotice(""); setError(""); saveMutation.mutate({ defaultView, defaultLevel, defaultForm, defaultFaculty: defaultFaculty.trim(), buttons }); }}
+          onClick={() => { setNotice(""); setError(""); saveMutation.mutate({ defaultView, defaultLevel, defaultForm, defaultFaculty: defaultFaculty.trim(), botApiEnabled, buttons }); }}
           disabled={saveMutation.isPending}
           className="inline-flex items-center gap-2 rounded-md bg-[#3b82f6] px-4 py-2 text-sm font-medium text-white hover:bg-[#2563eb] disabled:opacity-50"
         >

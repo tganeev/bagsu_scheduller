@@ -60,6 +60,9 @@ public class PublicScheduleSettingsService {
         settings.setDefaultLevel(normalizeLevel(request.defaultLevel()));
         settings.setDefaultForm(normalizeForm(request.defaultForm()));
         settings.setDefaultFaculty(request.defaultFaculty() == null ? "" : request.defaultFaculty().trim());
+        if (request.botApiEnabled() != null) {
+            settings.setBotApiEnabled(request.botApiEnabled());
+        }
         settings.setButtonsJson(writeButtons(normalizeButtons(request.buttons())));
         return toDto(repository.save(settings));
     }
@@ -71,6 +74,7 @@ public class PublicScheduleSettingsService {
         settings.setDefaultLevel("BACHELOR");
         settings.setDefaultForm("Очная");
         settings.setDefaultFaculty("");
+        settings.setBotApiEnabled(Boolean.TRUE);
         settings.setButtonsJson(writeButtons(DEFAULT_BUTTONS));
         return settings;
     }
@@ -81,6 +85,7 @@ public class PublicScheduleSettingsService {
                 normalizeLevel(settings.getDefaultLevel()),
                 normalizeForm(settings.getDefaultForm()),
                 settings.getDefaultFaculty() == null ? "" : settings.getDefaultFaculty().trim(),
+                settings.isBotApiEnabled(),
                 readButtons(settings.getButtonsJson())
         );
     }
