@@ -14,6 +14,7 @@ import type {
 import type { Group, Room, Subject, Teacher, TimeSlot } from "@/types/schedule";
 import type { AcademicCalendar, AcademicCalendarPayload, DirectionOption, EducationForm } from "@/types/academicCalendar";
 import type {
+  GroupCurriculum,
   GroupProgressDetail,
   GroupProgressPayload,
   GroupProgressSummary,
@@ -167,6 +168,8 @@ export const adminApi = {
 
   getGroupProgressList: () => fetchApi<GroupProgressSummary[]>("/admin/groups"),
   getGroupProgress: (id: string) => fetchApi<GroupProgressDetail>(`/admin/groups/${id}`),
+  getGroupCurriculum: (id: string) =>
+    fetchApi<GroupCurriculum>(`/admin/groups/${id}/curriculum`),
   createGroupProgress: (payload: GroupProgressPayload) =>
     fetchApi<GroupProgressDetail>("/admin/groups", {
       method: "POST",

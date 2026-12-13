@@ -1,11 +1,13 @@
 package com.wol.backend.service;
 
+import com.wol.backend.dto.groups.GroupCurriculumResponse;
 import com.wol.backend.dto.groups.GroupProgressResponse;
 import com.wol.backend.dto.groups.GroupProgressResponse.Item;
 import com.wol.backend.dto.groups.GroupProgressResponse.Period;
 import com.wol.backend.entity.CurriculumPlan;
 import com.wol.backend.entity.CurriculumPlanItem;
 import com.wol.backend.entity.Group;
+import com.wol.backend.entity.LessonType;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.TeacherReport;
 import com.wol.backend.exception.NotFoundException;
@@ -71,6 +73,68 @@ public class GroupProgressService {
     @Transactional(readOnly = true)
     public GroupProgressResponse.Detail get(UUID id) {
         return toDetail(find(id), LocalDate.now());
+    }
+
+    @Transactional(readOnly = true)
+    public GroupCurriculumResponse.Curriculum curriculum(UUID id) {
+        Group group = find(id);
+        LocalDate today = LocalDate.now();
+        PlanData plan = planData(group, today);
+        if (plan.planId() == null) {
+            return new GroupCurriculumResponse.Curriculum(List.of());
+        }
+
+        List<ScheduleEntry> entries = scheduleEntryRepository.findByGroupId(group.getId());
+        Map<UUID, Integer> actualByEntry = actualHoursByEntry(group.getId());
+        int course = safeCourse(group.getCourse());
+
+        List<GroupCurriculumResponse.Row> rows = new ArrayList<>();
+        for (PlanItemData item : plan.items()) {
+            LocalDate start = semesterStart(item.semester(), course, today);
+            LocalDate end = semesterEnd(item.semester(), course, today);
+
+            int planLecture = 0;
+            int planPractice = 0;
+            int planTotal = 0;
+            int factLecture = 0;
+            int factPractice = 0;
+            int factTotal = 0;
+            for (ScheduleEntry entry : entries) {
+                if (!within(entry, start, end) || !sameSubject(entry, item.subjectName())) {
+                    continue;
+                }
+                int planned = hours(entry);
+                int actual = actualByEntry.getOrDefault(entry.getId(), 0);
+                planTotal += planned;
+                factTotal += actual;
+                if (entry.getLessonType() == LessonType.LECTURE) {
+                    planLecture += planned;
+                    factLecture += actual;
+                } else if (entry.getLessonType() == LessonType.PRACTICE
+                        || entry.getLessonType() == LessonType.LAB) {
+                    planPractice += planned;
+                    factPractice += actual;
+                }
+            }
+
+            int normTotal = safe(item.totalHours());
+            GroupCurriculumResponse.Hours norm = new GroupCurriculumResponse.Hours(
+                    normTotal,
+                    safe(item.lectureHours()),
+                    safe(item.practiceHours()) + safe(item.labHours()),
+                    safe(item.selfStudyHours()),
+                    safe(item.controlHours()));
+            GroupCurriculumResponse.Hours planHours = new GroupCurriculumResponse.Hours(
+                    planTotal, planLecture, planPractice, 0, 0);
+            GroupCurriculumResponse.Hours factHours = new GroupCurriculumResponse.Hours(
+                    factTotal, factLecture, factPractice, 0, 0);
+
+            rows.add(new GroupCurriculumResponse.Row(
+                    item.id(), item.index(), item.subjectName(), item.department(), item.semester(),
+                    item.moduleType(), safe(item.credits()), item.assessmentForm(),
+                    norm, planHours, factHours, percent(factTotal, planTotal)));
+        }
+        return new GroupCurriculumResponse.Curriculum(List.copyOf(rows));
     }
 
     @Transactional

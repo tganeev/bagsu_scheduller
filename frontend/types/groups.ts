@@ -54,6 +54,33 @@ export interface GroupProgressDetail extends GroupProgressSummary {
   items: GroupPlanItemProgress[];
 }
 
+export interface GroupCurriculumHours {
+  total: number;
+  lecture: number;
+  practice: number;
+  selfStudy: number;
+  control: number;
+}
+
+export interface GroupCurriculumRow {
+  id: string;
+  index: string | null;
+  subjectName: string;
+  department: string | null;
+  semester: number;
+  moduleType: string;
+  credits: number;
+  assessmentForm: string;
+  norm: GroupCurriculumHours;
+  plan: GroupCurriculumHours;
+  fact: GroupCurriculumHours;
+  executionPercent: number;
+}
+
+export interface GroupCurriculum {
+  items: GroupCurriculumRow[];
+}
+
 export interface GroupProgressPayload {
   name: string;
   faculty: string;

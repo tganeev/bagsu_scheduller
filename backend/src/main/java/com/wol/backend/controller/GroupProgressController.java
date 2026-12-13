@@ -1,5 +1,6 @@
 package com.wol.backend.controller;
 
+import com.wol.backend.dto.groups.GroupCurriculumResponse;
 import com.wol.backend.dto.groups.GroupProgressResponse;
 import com.wol.backend.service.GroupProgressService;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,11 @@ public class GroupProgressController {
     @GetMapping("/{id}")
     public GroupProgressResponse.Detail get(@PathVariable UUID id) {
         return service.get(id);
+    }
+
+    @GetMapping("/{id}/curriculum")
+    public GroupCurriculumResponse.Curriculum curriculum(@PathVariable UUID id) {
+        return service.curriculum(id);
     }
 
     @PostMapping

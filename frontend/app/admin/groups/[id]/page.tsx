@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/lib/adminApi";
-import { assessmentBadgeClass, moduleBadgeClass, pluralRu } from "@/lib/curriculum";
+import { assessmentBadgeClass, pluralRu } from "@/lib/curriculum";
 import { useColumnSettings } from "@/lib/useColumnSettings";
 import type {
-  GroupPlanItemProgress,
+  GroupCurriculumHours,
+  GroupCurriculumRow,
   GroupProgressDetail,
   GroupProgressPayload,
   GroupProgressPeriod,
@@ -22,9 +23,9 @@ const PLAN_COLUMNS = [
   { key: "index", label: "Индекс" },
   { key: "subject", label: "Дисциплина" },
   { key: "department", label: "Кафедра" },
-  { key: "module", label: "Модуль" },
   { key: "credits", label: "З.е." },
   { key: "totalHours", label: "Всего часов" },
+  { key: "valueType", label: "Тип значения" },
   { key: "lectureHours", label: "Лекции" },
   { key: "practiceHours", label: "Практика" },
   { key: "selfStudyHours", label: "Самост." },
@@ -35,84 +36,149 @@ const PLAN_COLUMNS = [
 
 type PlanColumnKey = (typeof PLAN_COLUMNS)[number]["key"];
 
-const NUMERIC_COLUMNS = new Set<PlanColumnKey>([
+const COMMON_COLUMNS = new Set<PlanColumnKey>([
+  "index",
+  "subject",
+  "department",
   "credits",
   "totalHours",
-  "lectureHours",
-  "practiceHours",
-  "selfStudyHours",
-  "controlHours",
+  "assessmentForm",
+  "execution",
 ]);
+
+const HEADER_COLUMN_CLASSES: Partial<Record<PlanColumnKey, string>> = {
+  assessmentForm:
+    "sticky right-[160px] z-20 w-[140px] min-w-[140px] border-l border-[#e5e7eb] text-center whitespace-normal break-words",
+  execution:
+    "sticky right-0 z-20 w-[160px] min-w-[160px] text-center whitespace-nowrap",
+};
+
+const BODY_COLUMN_CLASSES: Partial<Record<PlanColumnKey, string>> = {
+  assessmentForm:
+    "sticky right-[160px] z-10 w-[140px] min-w-[140px] border-l border-[#e5e7eb] bg-white text-center align-middle",
+  execution: "sticky right-0 z-10 w-[160px] min-w-[160px] bg-white align-middle",
+};
+
+const VALUE_ROWS = [
+  {
+    type: "norm",
+    label: "Норма",
+    rowClass: "bg-gray-50",
+    valueClass: "font-bold text-gray-700",
+  },
+  {
+    type: "plan",
+    label: "План",
+    rowClass: "bg-blue-50",
+    valueClass: "text-blue-700",
+  },
+  {
+    type: "fact",
+    label: "Факт",
+    rowClass: "bg-green-50",
+    valueClass: "text-green-700",
+  },
+] as const;
+
+type ValueRowType = (typeof VALUE_ROWS)[number]["type"];
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function toPeriod(item: GroupPlanItemProgress): GroupProgressPeriod {
+function percent(value: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((value * 100) / total)));
+}
+
+function hoursOf(row: GroupCurriculumRow, type: ValueRowType): GroupCurriculumHours {
+  return row[type];
+}
+
+function toPeriod(row: GroupCurriculumRow): GroupProgressPeriod {
   return {
-    plannedHours: item.plannedHours,
-    actualHours: item.actualHours,
-    totalPlanHours: item.totalHours,
-    plannedPercent: item.plannedPercent,
-    actualPercent: item.actualPercent,
-    executionPercent: item.executionPercent,
+    plannedHours: row.plan.total,
+    actualHours: row.fact.total,
+    totalPlanHours: row.norm.total,
+    plannedPercent: percent(row.plan.total, row.norm.total),
+    actualPercent: percent(row.fact.total, row.norm.total),
+    executionPercent: row.executionPercent,
   };
 }
 
-function renderCell(key: PlanColumnKey, item: GroupPlanItemProgress): ReactNode {
+function ExecutionBar({ row }: { row: GroupCurriculumRow }) {
+  const period = toPeriod(row);
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="relative h-1.5 w-[100px] overflow-hidden rounded-[3px] bg-[#e5e7eb]">
+        <span
+          className="absolute inset-y-0 left-0 z-[1] rounded-[3px] bg-[#3b82f6]"
+          style={{ width: `${period.plannedPercent}%` }}
+        />
+        <span
+          className="absolute inset-y-0 left-0 z-[2] rounded-[3px] bg-[#10b981]"
+          style={{ width: `${period.actualPercent}%` }}
+        />
+      </div>
+      <span className="text-[10px] font-medium text-[#6b7280] tabular-nums">
+        {row.fact.total} / {row.plan.total} ч.
+      </span>
+    </div>
+  );
+}
+
+function renderCommonCell(key: PlanColumnKey, row: GroupCurriculumRow) {
   switch (key) {
     case "index":
-      return (
-        <span className="font-mono text-xs whitespace-nowrap">{item.index || "—"}</span>
-      );
+      return <span className="text-xs text-[#4b5563]">{row.index || "—"}</span>;
     case "subject":
-      return <span className="font-medium">{item.subjectName}</span>;
+      return (
+        <span className="text-sm font-medium text-[#111827]">{row.subjectName}</span>
+      );
     case "department":
-      return (
-        <span className="block max-w-[200px] text-[13px] text-[#6b7280]">
-          {item.department || "—"}
-        </span>
-      );
-    case "module":
-      return (
-        <span
-          className={`inline-block rounded-xl px-2.5 py-[3px] text-xs whitespace-nowrap ${moduleBadgeClass(item.moduleType)}`}
-        >
-          {item.moduleType}
-        </span>
-      );
+      return <span className="text-xs text-[#6b7280]">{row.department || "—"}</span>;
     case "credits":
-      return item.credits;
+      return <span className="font-medium tabular-nums">{row.credits}</span>;
     case "totalHours":
-      return item.totalHours;
-    case "lectureHours":
-      return item.lectureHours;
-    case "practiceHours":
-      return item.practiceHours + item.labHours;
-    case "selfStudyHours":
-      return item.selfStudyHours;
-    case "controlHours":
-      return item.controlHours;
+      return <span className="font-semibold tabular-nums">{row.norm.total}</span>;
     case "assessmentForm":
       return (
         <span
-          className={`inline-block rounded-xl px-2.5 py-[3px] text-xs whitespace-nowrap ${assessmentBadgeClass(item.assessmentForm)}`}
+          className={`inline-block max-w-full rounded-xl px-2.5 py-[3px] text-xs break-words whitespace-normal ${assessmentBadgeClass(row.assessmentForm)}`}
         >
-          {item.assessmentForm}
+          {row.assessmentForm}
         </span>
       );
     case "execution":
-      if (item.plannedHours === 0) {
-        return <span className="text-xs text-[#9ca3af]">— не начат</span>;
-      }
+      return <ExecutionBar row={row} />;
+    default:
+      return null;
+  }
+}
+
+function renderValueCell(
+  key: PlanColumnKey,
+  row: GroupCurriculumRow,
+  type: ValueRowType,
+) {
+  const hours = hoursOf(row, type);
+  switch (key) {
+    case "valueType": {
+      const value = VALUE_ROWS.find((entry) => entry.type === type);
       return (
-        <div className="flex min-w-[180px] items-center gap-2">
-          <DoubleProgressBar period={toPeriod(item)} showPercent={false} />
-          <span className="text-xs whitespace-nowrap tabular-nums text-[#6b7280]">
-            {item.actualHours} / {item.plannedHours} ч.
-          </span>
-        </div>
+        <span className={`text-xs font-semibold ${value?.valueClass ?? ""}`}>
+          {value?.label ?? type}
+        </span>
       );
+    }
+    case "lectureHours":
+      return hours.lecture;
+    case "practiceHours":
+      return hours.practice;
+    case "selfStudyHours":
+      return hours.selfStudy;
+    case "controlHours":
+      return hours.control;
     default:
       return null;
   }
@@ -159,6 +225,9 @@ export default function GroupDetailPage() {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef({ active: false, startX: 0, scrollLeft: 0 });
 
   const groupQuery = useQuery({
     queryKey: ["admin", "group", groupId],
@@ -169,9 +238,14 @@ export default function GroupDetailPage() {
     queryKey: ["admin", "curriculum-plans"],
     queryFn: adminApi.getCurriculumPlans,
   });
-
   const group = groupQuery.data;
-  const items = useMemo(() => group?.items ?? [], [group]);
+  const curriculumQuery = useQuery({
+    queryKey: ["admin", "group", groupId, "curriculum"],
+    queryFn: () => adminApi.getGroupCurriculum(groupId),
+    enabled: Boolean(groupId) && Boolean(group?.curriculumPlanId),
+  });
+
+  const items = useMemo(() => curriculumQuery.data?.items ?? [], [curriculumQuery.data]);
   const allSemesters = useMemo(
     () =>
       Array.from(new Set(items.map((item) => item.semester))).sort(
@@ -206,28 +280,26 @@ export default function GroupDetailPage() {
       : semesterSelection
           .map(Number)
           .filter((semester) => availableSemesters.includes(semester));
-  const filteredItems = items.filter((item) =>
-    selectedSemesters.includes(item.semester),
-  );
+  const filteredItems = items.filter((item) => selectedSemesters.includes(item.semester));
 
   const totals = filteredItems.reduce(
     (accumulator, item) => ({
       count: accumulator.count + 1,
       credits: accumulator.credits + item.credits,
-      totalHours: accumulator.totalHours + item.totalHours,
-      plannedHours: accumulator.plannedHours + item.plannedHours,
-      actualHours: accumulator.actualHours + item.actualHours,
+      normHours: accumulator.normHours + item.norm.total,
+      planHours: accumulator.planHours + item.plan.total,
+      factHours: accumulator.factHours + item.fact.total,
     }),
     {
       count: 0,
       credits: 0,
-      totalHours: 0,
-      plannedHours: 0,
-      actualHours: 0,
+      normHours: 0,
+      planHours: 0,
+      factHours: 0,
     },
   );
-  const totalExecution = totals.plannedHours
-    ? Math.round((totals.actualHours / totals.plannedHours) * 100)
+  const totalExecution = totals.planHours
+    ? Math.round((totals.factHours / totals.planHours) * 100)
     : 0;
 
   const saveMutation = useMutation({
@@ -247,6 +319,7 @@ export default function GroupDetailPage() {
     mutationFn: () => adminApi.promoteGroup(groupId),
     onSuccess: async (result) => {
       queryClient.setQueryData(["admin", "group", groupId], result);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "group", groupId, "curriculum"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "groups"] });
       setActionError("");
       setNotice(`Группа переведена на ${result.course} курс: ${result.name}.`);
@@ -288,6 +361,32 @@ export default function GroupDetailPage() {
     );
   };
 
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const element = scrollRef.current;
+    if (!element) return;
+    dragRef.current = {
+      active: true,
+      startX: event.clientX,
+      scrollLeft: element.scrollLeft,
+    };
+    setIsDragging(true);
+  };
+
+  const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const element = scrollRef.current;
+    if (!element) return;
+    element.scrollLeft =
+      dragRef.current.scrollLeft - (event.clientX - dragRef.current.startX);
+  };
+
+  const endDrag = () => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+    setIsDragging(false);
+  };
+
   if (!groupId) {
     return (
       <div className="min-h-[calc(100vh-64px)] bg-[#f3f4f6] p-6 text-sm text-red-600">
@@ -321,14 +420,13 @@ export default function GroupDetailPage() {
     group.planEducationForm ? `${group.planEducationForm} форма обучения` : "Форма обучения не указана",
     group.planYear ? `набор ${group.planYear} года` : "год набора не указан",
   ].join(" · ");
-  const visibleColumns = columns.order.filter((key) =>
-    columns.visible.includes(key),
-  );
   const selectedCourseValues = activeCourses.map(String);
+  const visibleColumns = columns.order.filter((key) => columns.visible.includes(key));
+  const hasPlan = Boolean(group.curriculumPlanId);
 
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#f3f4f6] p-4 md:p-6">
-      <div className="mx-auto max-w-[1200px] space-y-4">
+      <div className="mx-auto max-w-[1280px] space-y-4">
         <nav className="flex items-center gap-2 text-sm text-[#6b7280]">
           <Link href="/admin/groups" className="text-[#2563eb] hover:underline">
             Группы
@@ -350,7 +448,7 @@ export default function GroupDetailPage() {
                   {group.studyForm || "Форма не указана"}
                 </span>
                 <span className="rounded-md bg-[#f3f4f6] px-2.5 py-1 text-[#4b5563]">
-                  {group.curriculumPlanId
+                  {hasPlan
                     ? `${group.planCode ? `${group.planCode} · ` : ""}${group.planName ?? "Учебный план"}`
                     : "Учебный план не назначен"}
                 </span>
@@ -408,31 +506,31 @@ export default function GroupDetailPage() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <ProgressCard
             label="За текущую неделю"
-            period={group.curriculumPlanId && group.week.plannedHours > 0 ? group.week : null}
+            period={hasPlan && group.week.plannedHours > 0 ? group.week : null}
             hint="Пн–Вс"
-            empty={group.curriculumPlanId ? "На текущую неделю нет запланированных пар" : "Учебный план не назначен"}
+            empty={hasPlan ? "На текущую неделю нет запланированных пар" : "Учебный план не назначен"}
           />
           <ProgressCard
             label="За текущий семестр"
-            period={group.curriculumPlanId ? group.semester : null}
+            period={hasPlan ? group.semester : null}
             hint="Текущий семестр"
             empty="Учебный план не назначен"
           />
           <ProgressCard
             label="За текущий учебный год"
-            period={group.curriculumPlanId ? group.year : null}
+            period={hasPlan ? group.year : null}
             hint={`${group.course}-й курс`}
             empty="Учебный план не назначен"
           />
           <ProgressCard
             label="За весь учебный план"
-            period={group.curriculumPlanId ? group.total : null}
+            period={hasPlan ? group.total : null}
             hint="Вся программа"
             empty="Учебный план не назначен"
           />
         </div>
 
-        {group.curriculumPlanId ? (
+        {hasPlan ? (
           <article className="overflow-hidden rounded-[10px] border border-[#e5e7eb] bg-white shadow-sm">
             <div className="flex flex-col gap-4 border-b border-[#e5e7eb] px-5 py-4 lg:flex-row lg:items-start lg:justify-between md:px-6">
               <div className="min-w-0">
@@ -456,12 +554,12 @@ export default function GroupDetailPage() {
                   <div className="text-[11px] text-[#6b7280]">з.е.</div>
                 </div>
                 <div>
-                  <div className="text-lg font-bold tabular-nums">{totals.totalHours}</div>
-                  <div className="text-[11px] text-[#6b7280]">часов</div>
+                  <div className="text-lg font-bold tabular-nums">{totals.normHours}</div>
+                  <div className="text-[11px] text-[#6b7280]">часов по норме</div>
                 </div>
                 <div>
                   <div className="text-lg font-bold tabular-nums">
-                    {totals.actualHours} / {totals.plannedHours}
+                    {totals.factHours} / {totals.planHours}
                   </div>
                   <div className="text-[11px] text-[#6b7280]">факт / план, ч.</div>
                 </div>
@@ -499,20 +597,38 @@ export default function GroupDetailPage() {
               />
             </div>
 
-            {filteredItems.length === 0 ? (
+            {curriculumQuery.isError ? (
+              <div className="px-8 py-10 text-center text-sm text-red-600">
+                {messageOf(curriculumQuery.error, "Не удалось загрузить учебный план группы")}
+              </div>
+            ) : curriculumQuery.isPending ? (
+              <div className="px-8 py-10 text-center text-sm text-[#6b7280]">
+                Загрузка учебного плана…
+              </div>
+            ) : filteredItems.length === 0 ? (
               <div className="px-8 py-10 text-center text-sm text-[#6b7280]">
                 Ни один курс или семестр не выбран — выберите хотя бы одно значение в
                 фильтрах.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+              <div
+                ref={scrollRef}
+                onPointerDown={startDrag}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerLeave={endDrag}
+                onPointerCancel={endDrag}
+                className={`overflow-x-auto ${
+                  isDragging ? "cursor-grabbing select-none" : "cursor-grab"
+                }`}
+              >
+                <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
                   <thead>
                     <tr>
                       {visibleColumns.map((key) => (
                         <th
                           key={key}
-                          className="border-b border-[#e5e7eb] bg-[#f9fafb] px-3.5 py-3 text-xs font-medium whitespace-nowrap text-[#6b7280]"
+                          className={`border-b border-[#e5e7eb] bg-[#f9fafb] px-3.5 py-3 text-xs font-medium text-[#6b7280] ${HEADER_COLUMN_CLASSES[key] ?? "whitespace-nowrap"}`}
                         >
                           {PLAN_COLUMNS.find((column) => column.key === key)?.label}
                         </th>
@@ -520,22 +636,48 @@ export default function GroupDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredItems.map((item) => (
-                      <tr
-                        key={item.id}
-                        className="border-b border-[#e5e7eb] transition-colors even:bg-[#f9fafb] last:border-b-0 hover:bg-[#eff6ff]"
-                      >
-                        {visibleColumns.map((key) => (
-                          <td
-                            key={key}
-                            className={`px-3.5 py-3 align-middle text-[#1f2937] ${
-                              NUMERIC_COLUMNS.has(key) ? "text-center tabular-nums" : ""
+                    {filteredItems.map((row) => (
+                      <Fragment key={row.id}>
+                        {VALUE_ROWS.map((value, rowIndex) => (
+                          <tr
+                            key={`${row.id}-${value.type}`}
+                            className={`${value.rowClass} border-b border-[#e5e7eb] ${
+                              rowIndex === 0 ? "border-t-2 border-[#d1d5db]" : ""
                             }`}
                           >
-                            {renderCell(key, item)}
-                          </td>
+                            {visibleColumns.map((key) => {
+                              if (COMMON_COLUMNS.has(key)) {
+                                if (rowIndex > 0) return null;
+                                const alignClass =
+                                  key === "credits" || key === "totalHours"
+                                    ? "text-center"
+                                    : "";
+                                return (
+                                  <td
+                                    key={key}
+                                    rowSpan={VALUE_ROWS.length}
+                                    className={`bg-white px-4 py-2 ${alignClass} ${BODY_COLUMN_CLASSES[key] ?? ""}`}
+                                  >
+                                    {renderCommonCell(key, row)}
+                                  </td>
+                                );
+                              }
+                              return (
+                                <td
+                                  key={key}
+                                  className={`px-2 py-2 text-center tabular-nums ${value.valueClass} ${
+                                    key === "valueType"
+                                      ? "border-l border-r border-[#e5e7eb] px-3 py-0.5 whitespace-nowrap"
+                                      : ""
+                                  } ${key === "lectureHours" ? "border-l border-[#e5e7eb]" : ""}`}
+                                >
+                                  {renderValueCell(key, row, value.type)}
+                                </td>
+                              );
+                            })}
+                          </tr>
                         ))}
-                      </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
