@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.wol.backend.service.ScheduleVersionServiceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T11:19:25.221Z" hostname="kk-c6.ufa.21-school.ru" time="0.054">
+  <properties/>
+  <testcase name="returnsCompactNamePeriodAndSavedReport()" classname="com.wol.backend.service.ScheduleVersionServiceTest" time="0.024"/>
+  <testcase name="deletesVersionWithoutEntries()" classname="com.wol.backend.service.ScheduleVersionServiceTest" time="0.016"/>
+  <testcase name="computesNextVersionNumberWithinPeriod()" classname="com.wol.backend.service.ScheduleVersionServiceTest" time="0.008"/>
+  <system-out><![CDATA[2026-12-14T16:19:25.222+05:00  INFO 274108 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ScheduleVersionServiceTest]: ScheduleVersionServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-14T16:19:25.223+05:00  INFO 274108 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ScheduleVersionServiceTest
+2026-12-14T16:19:25.223+05:00  INFO 274108 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ScheduleVersionServiceTest]: ScheduleVersionServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-14T16:19:25.224+05:00  INFO 274108 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ScheduleVersionServiceTest
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

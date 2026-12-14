@@ -54,10 +54,15 @@ export interface ScheduleEntry {
 
 export interface ScheduleVersion {
   id: string;
+  versionNumber?: number | null;
   name: string;
   createdAt: string;
   status: ScheduleStatus;
   isActive: boolean;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  entriesCount?: number;
+  hasReport?: boolean;
 }
 
 export interface ScheduleEntryPayload {

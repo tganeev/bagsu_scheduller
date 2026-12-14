@@ -136,7 +136,7 @@ export default function Toolbar({
             {versions.length === 0 ? <option value="">Нет версий</option> : null}
             {versions.map((version) => (
               <option key={version.id} value={version.id}>
-                {version.name} · {version.status === "PUBLISHED" ? "опубликована" : "черновик"}
+                {version.name}
               </option>
             ))}
           </select>

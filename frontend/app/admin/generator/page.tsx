@@ -4,9 +4,20 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchApi, scheduleApi } from "@/lib/api";
+import MultiSelectDropdown from "@/components/ui/MultiSelectDropdown";
 import { shiftWeek } from "@/lib/date";
 import { useCurrentWeek } from "@/lib/useCurrentWeek";
 import type { CalendarInfo } from "@/types/academicCalendar";
+
+const LEVEL_LABELS: Record<string, string> = {
+  BACHELOR: "Бакалавриат",
+  MASTER: "Магистратура",
+};
+
+interface RoomBinding {
+  groupIds: string[];
+  roomIds: string[];
+}
 
 interface GeneratorResult {
   generatedCount: number;
@@ -17,6 +28,8 @@ interface GeneratorResult {
   versionId?: string | null;
   versionName?: string | null;
   mergedCount?: number;
+  appliedConstraints?: string[];
+  unplacedConstraints?: string[];
   unplacedReasons?: Record<string, number>;
 }
 
@@ -29,6 +42,7 @@ export default function GeneratorPage() {
   const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
   const [selectedStudyForms, setSelectedStudyForms] = useState<string[]>([]);
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [avoidTeacherConflicts, setAvoidTeacherConflicts] = useState(true);
   const [avoidRoomConflicts, setAvoidRoomConflicts] = useState(true);
@@ -43,9 +57,19 @@ export default function GeneratorPage() {
   const [subjectPreference, setSubjectPreference] = useState("");
   const [subjectPreferenceTime, setSubjectPreferenceTime] = useState("MORNING");
   const [result, setResult] = useState<GeneratorResult | null>(null);
+  const [bindingGroups, setBindingGroups] = useState<string[]>([]);
+  const [bindingRooms, setBindingRooms] = useState<string[]>([]);
+  const [roomBindings, setRoomBindings] = useState<RoomBinding[]>([]);
+  const [allowedPairsByStudyForm, setAllowedPairsByStudyForm] = useState<Record<string, string[]>>({});
 
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: () => scheduleApi.getGroups() });
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  const roomsQuery = useQuery({ queryKey: ["rooms"], queryFn: () => scheduleApi.getRooms() });
+  const rooms = useMemo(
+    () => [...(roomsQuery.data ?? [])].sort((a, b) => a.number.localeCompare(b.number, "ru", { numeric: true })),
+    [roomsQuery.data]
+  );
+  const timeSlotsQuery = useQuery({ queryKey: ["time-slots"], queryFn: () => scheduleApi.getTimeSlots() });
 
   const calendarInfoQuery = useQuery({
     queryKey: [
@@ -56,6 +80,7 @@ export default function GeneratorPage() {
       selectedCourses.join(","),
       selectedLevels.join(","),
       selectedStudyForms.join(","),
+      selectedGroups.join(","),
     ],
     queryFn: () =>
       fetchApi<CalendarInfo>("/admin/generator/calendar-info", {
@@ -65,6 +90,7 @@ export default function GeneratorPage() {
           courses: selectedCourses,
           levels: selectedLevels,
           studyForms: selectedStudyForms,
+          groupIds: selectedGroups,
           startDate,
           endDate,
         }),
@@ -79,12 +105,167 @@ export default function GeneratorPage() {
     [groups]
   );
 
-  const courses = useMemo(() => {
-    const relevant = groups.filter((group) => selectedFaculties.length === 0 || selectedFaculties.includes(group.faculty));
-    return Array.from(new Set(relevant.map((group) => group.course)))
+  const facultyGroups = useMemo(
+    () => groups.filter((group) => selectedFaculties.length === 0 || selectedFaculties.includes(group.faculty)),
+    [groups, selectedFaculties]
+  );
+
+  const courses = useMemo(
+    () => Array.from(new Set(facultyGroups.map((group) => group.course)))
       .filter((value): value is number => typeof value === "number" && value > 0)
-      .sort((a, b) => a - b);
-  }, [selectedFaculties, groups]);
+      .sort((a, b) => a - b),
+    [facultyGroups]
+  );
+
+  const courseGroups = useMemo(
+    () => facultyGroups.filter((group) => selectedCourses.length === 0 || selectedCourses.includes(group.course)),
+    [facultyGroups, selectedCourses]
+  );
+
+  const levels = useMemo(
+    () => Array.from(new Set(courseGroups.map((group) => group.educationLevel)))
+      .filter((value): value is string => Boolean(value))
+      .sort((a, b) => a.localeCompare(b, "ru")),
+    [courseGroups]
+  );
+
+  const levelGroups = useMemo(
+    () => courseGroups.filter((group) => selectedLevels.length === 0 || selectedLevels.includes(group.educationLevel ?? "")),
+    [courseGroups, selectedLevels]
+  );
+
+  const studyForms = useMemo(
+    () => Array.from(new Set(levelGroups.map((group) => group.studyForm)))
+      .filter((value): value is string => Boolean(value))
+      .sort((a, b) => a.localeCompare(b, "ru")),
+    [levelGroups]
+  );
+
+  const availableGroups = useMemo(
+    () => levelGroups.filter((group) => selectedStudyForms.length === 0 || selectedStudyForms.includes(group.studyForm ?? "")),
+    [levelGroups, selectedStudyForms]
+  );
+
+  const facultyOptions = useMemo(
+    () => faculties.map((value) => ({ value, label: value })),
+    [faculties]
+  );
+  const courseOptions = useMemo(
+    () => courses.map((value) => ({ value: String(value), label: `${value} курс` })),
+    [courses]
+  );
+  const levelOptions = useMemo(
+    () => levels.map((value) => ({ value, label: LEVEL_LABELS[value] ?? value })),
+    [levels]
+  );
+  const studyFormOptions = useMemo(
+    () => studyForms.map((value) => ({ value, label: value })),
+    [studyForms]
+  );
+  const groupOptions = useMemo(
+    () => availableGroups.map((group) => ({ value: group.id, label: group.name })),
+    [availableGroups]
+  );
+  const bindingGroupOptions = useMemo(() => {
+    const source = selectedGroups.length > 0
+      ? availableGroups.filter((group) => selectedGroups.includes(group.id))
+      : availableGroups;
+    return source.map((group) => ({ value: group.id, label: group.name }));
+  }, [availableGroups, selectedGroups]);
+  const roomOptions = useMemo(
+    () => rooms.map((room) => ({
+      value: room.id,
+      label: room.building ? `${room.number} — ${room.building}` : room.number,
+    })),
+    [rooms]
+  );
+  const generatorStudyForms = useMemo(() => {
+    const values = new Set(["Очная", "Заочная", "Очно-заочная"]);
+    groups.forEach((group) => {
+      if (group.studyForm) values.add(group.studyForm);
+    });
+    return Array.from(values).sort((a, b) => a.localeCompare(b, "ru"));
+  }, [groups]);
+  const pairOptions = useMemo(() => {
+    const byPairNumber = new Map<number, { value: string; label: string }>();
+    [...(timeSlotsQuery.data ?? [])]
+      .sort((a, b) => a.pairNumber - b.pairNumber)
+      .forEach((slot) => {
+        if (byPairNumber.has(slot.pairNumber)) return;
+        byPairNumber.set(slot.pairNumber, {
+          value: String(slot.pairNumber),
+          label: `${slot.pairNumber} пара (${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)})`,
+        });
+      });
+    if (byPairNumber.size === 0) {
+      return [1, 2, 3, 4, 5, 6].map((number) => ({ value: String(number), label: `${number} пара` }));
+    }
+    return Array.from(byPairNumber.values());
+  }, [timeSlotsQuery.data]);
+  const groupLabel = (id: string) => groups.find((group) => group.id === id)?.name ?? id;
+  const roomLabel = (id: string) => roomOptions.find((option) => option.value === id)?.label ?? id;
+
+  const changeFaculties = (values: string[]) => {
+    setSelectedFaculties(values);
+    setSelectedCourses([]);
+    setSelectedLevels([]);
+    setSelectedStudyForms([]);
+    setSelectedGroups([]);
+    setBindingGroups([]);
+  };
+
+  const changeCourses = (values: string[]) => {
+    setSelectedCourses(values.map(Number).filter((value) => Number.isFinite(value)));
+    setSelectedLevels([]);
+    setSelectedStudyForms([]);
+    setSelectedGroups([]);
+    setBindingGroups([]);
+  };
+
+  const changeLevels = (values: string[]) => {
+    setSelectedLevels(values);
+    setSelectedStudyForms([]);
+    setSelectedGroups([]);
+    setBindingGroups([]);
+  };
+
+  const changeStudyForms = (values: string[]) => {
+    setSelectedStudyForms(values);
+    setSelectedGroups([]);
+    setBindingGroups([]);
+  };
+
+  const changeGroups = (values: string[]) => {
+    setSelectedGroups(values);
+    setBindingGroups([]);
+  };
+
+  const changeAllowedPairs = (studyForm: string, values: string[]) => {
+    setAllowedPairsByStudyForm((prev) => {
+      const next = { ...prev };
+      if (values.length === 0) {
+        delete next[studyForm];
+      } else {
+        next[studyForm] = values;
+      }
+      return next;
+    });
+  };
+
+  const addRoomBinding = () => {
+    if (bindingGroups.length === 0 || bindingRooms.length === 0) return;
+    setRoomBindings((prev) => [...prev, { groupIds: [...bindingGroups], roomIds: [...bindingRooms] }]);
+    setBindingGroups([]);
+    setBindingRooms([]);
+  };
+
+  const pendingRoomBinding = bindingGroups.length > 0 && bindingRooms.length > 0
+    ? { groupIds: bindingGroups, roomIds: bindingRooms }
+    : null;
+
+  const effectiveRoomBindings = pendingRoomBinding
+    ? [...roomBindings, pendingRoomBinding]
+    : roomBindings;
 
   const periodValid = Boolean(startDate && endDate && endDate >= startDate);
 
@@ -114,6 +295,19 @@ export default function GeneratorPage() {
           courses: selectedCourses,
           levels: selectedLevels,
           studyForms: selectedStudyForms,
+          groupIds: selectedGroups,
+          groupRoomBindings: effectiveRoomBindings.map((binding) => ({
+            groupIds: binding.groupIds,
+            roomIds: binding.roomIds,
+          })),
+          allowedPairsByStudyForm: Object.fromEntries(
+            Object.entries(allowedPairsByStudyForm)
+              .map(([studyForm, values]) => [
+                studyForm,
+                values.map(Number).filter((value) => Number.isFinite(value) && value > 0),
+              ] as const)
+              .filter(([, values]) => values.length > 0)
+          ),
           startDate,
           endDate,
           avoidTeacherConflicts,
@@ -212,49 +406,45 @@ export default function GeneratorPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="block text-sm text-gray-700 sm:col-span-2">
-                  <div className="mb-2">Факультеты</div>
-                  <div className="max-h-40 space-y-1 overflow-auto rounded-md border border-gray-300 p-2">
-                    {faculties.map((item) => (
-                      <label key={item} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={selectedFaculties.includes(item)} onChange={() => setSelectedFaculties((v) => v.includes(item) ? v.filter((x) => x !== item) : [...v, item])} />
-                        <span>{item}</span>
-                      </label>
-                    ))}
-                  </div>
+                <MultiSelectDropdown
+                  className="sm:col-span-2"
+                  label="Факультеты"
+                  options={facultyOptions}
+                  selected={selectedFaculties}
+                  onChange={changeFaculties}
+                  placeholder="Все факультеты"
+                />
+                <MultiSelectDropdown
+                  label="Курсы"
+                  options={courseOptions}
+                  selected={selectedCourses.map(String)}
+                  onChange={changeCourses}
+                  placeholder="Все курсы"
+                />
+                <MultiSelectDropdown
+                  label="Уровень"
+                  options={levelOptions}
+                  selected={selectedLevels}
+                  onChange={changeLevels}
+                  placeholder="Все уровни"
+                />
+                <div className="sm:col-span-2">
+                  <MultiSelectDropdown
+                    label="Форма обучения"
+                    options={studyFormOptions}
+                    selected={selectedStudyForms}
+                    onChange={changeStudyForms}
+                    placeholder="Все формы"
+                  />
                 </div>
-                <div className="block text-sm text-gray-700">
-                  <div className="mb-2">Курсы</div>
-                  <div className="max-h-36 space-y-1 overflow-auto rounded-md border border-gray-300 p-2">
-                    {courses.map((item) => (
-                      <label key={item} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={selectedCourses.includes(item)} onChange={() => setSelectedCourses((v) => v.includes(item) ? v.filter((x) => x !== item) : [...v, item])} />
-                        <span>{item} курс</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                <div className="block text-sm text-gray-700">
-                  <div className="mb-2">Уровень</div>
-                  <div className="space-y-1 rounded-md border border-gray-300 p-2">
-                    {[["BACHELOR","Бакалавриат"],["MASTER","Магистратура"]].map(([value,label]) => (
-                      <label key={value} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={selectedLevels.includes(value)} onChange={() => setSelectedLevels((v) => v.includes(value) ? v.filter((x) => x !== value) : [...v, value])} />
-                        <span>{label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                <div className="block text-sm text-gray-700 sm:col-span-2">
-                  <div className="mb-2">Форма обучения</div>
-                  <div className="space-y-1 rounded-md border border-gray-300 p-2">
-                    {["Очная","Заочная","Очно-заочная"].map((value) => (
-                      <label key={value} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={selectedStudyForms.includes(value)} onChange={() => setSelectedStudyForms((v) => v.includes(value) ? v.filter((x) => x !== value) : [...v, value])} />
-                        <span>{value}</span>
-                      </label>
-                    ))}
-                  </div>
+                <div className="sm:col-span-2">
+                  <MultiSelectDropdown
+                    label="Группы"
+                    options={groupOptions}
+                    selected={selectedGroups}
+                    onChange={changeGroups}
+                    placeholder="Все группы"
+                  />
                 </div>
               </div>
 
@@ -335,6 +525,96 @@ export default function GeneratorPage() {
                       </label>
                     </div>
                   </div>
+
+                  <div>
+                    <div className="mb-2 font-medium text-gray-900">Пары по формам обучения</div>
+                    <p className="mb-2 text-xs text-gray-500">
+                      Если для формы обучения выбраны пары, занятия её групп будут ставиться только в эти пары.
+                      Пусто — доступны все пары.
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {generatorStudyForms.map((studyForm) => (
+                        <MultiSelectDropdown
+                          key={studyForm}
+                          label={studyForm}
+                          options={pairOptions}
+                          selected={allowedPairsByStudyForm[studyForm] ?? []}
+                          onChange={(values) => changeAllowedPairs(studyForm, values)}
+                          placeholder="Все пары"
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 font-medium text-gray-900">Аудитории для групп</div>
+                    <p className="mb-2 text-xs text-gray-500">
+                      Если для группы задано ограничение, генератор поставит её занятия только в выбранные аудитории.
+                      Для потоковых лекций аудитория должна подходить всем группам потока.
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <MultiSelectDropdown
+                        label="Группы"
+                        options={bindingGroupOptions}
+                        selected={bindingGroups}
+                        onChange={setBindingGroups}
+                        placeholder="Выберите группы"
+                      />
+                      <MultiSelectDropdown
+                        label="Аудитории"
+                        options={roomOptions}
+                        selected={bindingRooms}
+                        onChange={setBindingRooms}
+                        placeholder="Выберите аудитории"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addRoomBinding}
+                      disabled={bindingGroups.length === 0 || bindingRooms.length === 0}
+                      className="mt-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                    >
+                      Добавить ограничение
+                    </button>
+                    {pendingRoomBinding ? (
+                      <p className="mt-2 text-xs text-indigo-700">
+                        Текущий выбор групп и аудиторий будет применён автоматически при генерации.
+                      </p>
+                    ) : null}
+                    {roomBindings.length > 0 || pendingRoomBinding ? (
+                      <ul className="mt-3 space-y-2">
+                        {roomBindings.map((binding, index) => (
+                          <li key={index} className="flex items-start justify-between gap-2 rounded-md border border-gray-200 bg-white p-2">
+                            <div className="min-w-0 text-xs">
+                              <div className="font-medium text-gray-800">
+                                Группы: {binding.groupIds.map(groupLabel).join(", ")}
+                              </div>
+                              <div className="mt-0.5 text-gray-600">
+                                Аудитории: {binding.roomIds.map(roomLabel).join(", ")}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setRoomBindings((prev) => prev.filter((_, i) => i !== index))}
+                              className="shrink-0 rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+                            >
+                              Удалить
+                            </button>
+                          </li>
+                        ))}
+                        {pendingRoomBinding ? (
+                          <li className="rounded-md border border-indigo-200 bg-indigo-50 p-2 text-xs text-indigo-800">
+                            <div className="font-medium">
+                              К применению: группы {pendingRoomBinding.groupIds.map(groupLabel).join(", ")}
+                            </div>
+                            <div className="mt-0.5">
+                              Аудитории: {pendingRoomBinding.roomIds.map(roomLabel).join(", ")}
+                            </div>
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
 
@@ -379,6 +659,16 @@ export default function GeneratorPage() {
                   </div>
                 ) : null}
                 <div className="text-sm text-gray-700">{result.message}</div>
+                {result.appliedConstraints && result.appliedConstraints.length > 0 ? (
+                  <div className="rounded-md border border-green-200 bg-green-50 p-3">
+                    <div className="text-sm font-medium text-green-800">Учтённые ограничения</div>
+                    <ul className="mt-2 list-disc pl-5 text-sm text-green-800">
+                      {result.appliedConstraints.map((constraint) => (
+                        <li key={constraint}>{constraint}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 {result.unplacedReasons && Object.keys(result.unplacedReasons).length > 0 ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
                     <div className="text-sm font-medium text-amber-800">Причины неразмещения</div>

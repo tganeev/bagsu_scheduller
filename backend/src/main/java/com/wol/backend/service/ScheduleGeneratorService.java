@@ -1,5 +1,6 @@
 package com.wol.backend.service;
 
+import tools.jackson.databind.ObjectMapper;
 import com.wol.backend.dto.GeneratorRequest;
 import com.wol.backend.dto.GeneratorResult;
 import com.wol.backend.dto.calendar.CalendarInfoResponse;
@@ -34,8 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -63,7 +62,6 @@ public class ScheduleGeneratorService {
 
     private record Placement(LocalDate day, TimeSlot slot, Teacher teacher, Room room) {}
 
-    private static final DateTimeFormatter VERSION_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final int WEEKLY_STUDY_DAYS = 5;
 
     private final GroupRepository groupRepository;
@@ -77,6 +75,7 @@ public class ScheduleGeneratorService {
     private final ReferenceScheduleService referenceScheduleService;
     private final TeacherSubjectRepository teacherSubjectRepository;
     private final AcademicCalendarService academicCalendarService;
+    private final ObjectMapper objectMapper;
 
     public ScheduleGeneratorService(GroupRepository groupRepository,
                                     CurriculumRepository curriculumRepository,
@@ -88,7 +87,8 @@ public class ScheduleGeneratorService {
                                     ScheduleVersionRepository scheduleVersionRepository,
                                     ReferenceScheduleService referenceScheduleService,
                                     TeacherSubjectRepository teacherSubjectRepository,
-                                    AcademicCalendarService academicCalendarService) {
+                                    AcademicCalendarService academicCalendarService,
+                                    ObjectMapper objectMapper) {
         this.groupRepository = groupRepository;
         this.curriculumRepository = curriculumRepository;
         this.teacherRepository = teacherRepository;
@@ -100,6 +100,7 @@ public class ScheduleGeneratorService {
         this.referenceScheduleService = referenceScheduleService;
         this.teacherSubjectRepository = teacherSubjectRepository;
         this.academicCalendarService = academicCalendarService;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -221,6 +222,8 @@ public class ScheduleGeneratorService {
         List<CurriculumEntry> curricula = buildCurricula(groups, semester);
         List<Teacher> teachers = teacherRepository.findAll();
         List<Room> rooms = resolveRooms(request.roomIds());
+        Map<UUID, Set<UUID>> allowedRoomsByGroup = allowedRoomsByGroup(request.groupRoomBindings());
+        Map<String, Set<Integer>> allowedPairsByStudyForm = allowedPairsByStudyForm(request.allowedPairsByStudyForm());
         List<TimeSlot> slots = timeSlotRepository.findAllByOrderByPairNumberAsc();
         if (curricula.isEmpty() || teachers.isEmpty() || rooms.isEmpty() || slots.isEmpty()) {
             return new GeneratorResult(0, 0, 0, List.of("Недостаточно данных для генерации"), "Недостаточно данных");
@@ -243,15 +246,26 @@ public class ScheduleGeneratorService {
             throw new IllegalArgumentException("На выбранную неделю занятия не проводятся (" + reason + ").");
         }
 
+        int versionNumber = scheduleVersionRepository.maxVersionNumberForPeriod(startDate, endDate) + 1;
         ScheduleVersion version = new ScheduleVersion();
-        version.setName("Версия " + (scheduleVersionRepository.count() + 1)
-                + " от " + LocalDateTime.now().format(VERSION_TIME));
+        version.setVersionNumber(versionNumber);
+        version.setPeriodStart(startDate);
+        version.setPeriodEnd(endDate);
+        version.setName("Версия " + versionNumber);
         version.setStatus(ScheduleStatus.DRAFT);
         version.setIsActive(false);
         version = scheduleVersionRepository.save(version);
+        log.info("Генерация версии {} за период {}..{}: групп {}, ограничения пар {}, привязок аудиторий {}",
+                version.getName(), startDate, endDate, groups.size(), allowedPairsByStudyForm, allowedRoomsByGroup.size());
 
         Map<String, Object> constraints = request.constraints() == null ? Map.of() : request.constraints();
         List<String> appliedConstraints = describeConstraints(constraints);
+        if (!allowedRoomsByGroup.isEmpty()) {
+            appliedConstraints.add("Закреплённые аудитории: " + describeRoomBindings(allowedRoomsByGroup, groups, rooms));
+        }
+        if (!allowedPairsByStudyForm.isEmpty()) {
+            appliedConstraints.add("Пары по формам обучения: " + describeAllowedPairs(allowedPairsByStudyForm));
+        }
         if (referenceScheduleService.hasReferenceData()) {
             appliedConstraints.add("Потоковые лекции по эталону");
             appliedConstraints.add("Пары преподавателя подряд");
@@ -282,7 +296,8 @@ public class ScheduleGeneratorService {
         for (Group group : groups) {
             GroupCalendar context = groupCalendars.get(group.getId());
             int allowedDays = context == null ? days.size() : context.allowedDays().size();
-            groupCapacity.put(group.getId(), Math.max(1, allowedDays * slots.size()));
+            int allowedSlotCount = allowedSlotsForGroups(List.of(group), slots, allowedPairsByStudyForm).size();
+            groupCapacity.put(group.getId(), Math.max(1, allowedDays * allowedSlotCount));
         }
         Map<UUID, Integer> plannedPerGroup = new HashMap<>();
         Map<String, Integer> plannedPerGroupWeek = new HashMap<>();
@@ -340,11 +355,11 @@ public class ScheduleGeneratorService {
         List<String> unplaced = new ArrayList<>();
 
         for (Task task : tasks) {
-            Placement placement = tryPlaceTask(task, slots, teachers, rooms,
+            Placement placement = tryPlaceTask(task, slots, teachers, rooms, allowedRoomsByGroup, allowedPairsByStudyForm,
                     avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, respectTeacherNorm, maxPairsPerDayPerGroup, constraints, false,
                     busyTeacher, busyRoom, busyGroup, groupDayCount, teacherDaySlots, generated);
             if (placement == null) {
-                placement = tryPlaceTask(task, slots, teachers, rooms,
+                placement = tryPlaceTask(task, slots, teachers, rooms, allowedRoomsByGroup, allowedPairsByStudyForm,
                         avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, respectTeacherNorm, maxPairsPerDayPerGroup, constraints, true,
                         busyTeacher, busyRoom, busyGroup, groupDayCount, teacherDaySlots, generated);
                 if (placement != null) {
@@ -352,8 +367,9 @@ public class ScheduleGeneratorService {
                 }
             }
             if (placement == null) {
-                String reason = diagnoseUnplacedReason(task, slots, teachers, rooms, avoidTeacher, avoidRoom, avoidGroup,
-                        respectRoomTypes, respectTeacherNorm, maxPairsPerDayPerGroup, constraints, busyTeacher, busyRoom, busyGroup, groupDayCount);
+                String reason = diagnoseUnplacedReason(task, slots, teachers, rooms, allowedRoomsByGroup, allowedPairsByStudyForm,
+                        avoidTeacher, avoidRoom, avoidGroup, respectRoomTypes, respectTeacherNorm, maxPairsPerDayPerGroup, constraints,
+                        busyTeacher, busyRoom, busyGroup, groupDayCount);
                 unplacedReasons.merge(reason, 1, Integer::sum);
                 String groupsText = task.groups().stream().map(Group::getName).distinct()
                         .collect(java.util.stream.Collectors.joining(", "));
@@ -372,8 +388,15 @@ public class ScheduleGeneratorService {
         if (!unplacedConstraints.isEmpty()) {
             message += " Учтено не всех пожеланий: " + unplacedConstraints.size() + ".";
         }
-        return new GeneratorResult(generated.size(), 0, unplaced.size(), unplaced, message,
+        GeneratorResult result = new GeneratorResult(generated.size(), 0, unplaced.size(), unplaced, message,
                 appliedConstraints, unplacedConstraints, version.getId(), version.getName(), merged.mergedCount(), unplacedReasons);
+        try {
+            version.setGenerationReport(objectMapper.writeValueAsString(result));
+            scheduleVersionRepository.save(version);
+        } catch (Exception ex) {
+            log.warn("Не удалось сохранить отчёт генерации для версии {}", version.getId(), ex);
+        }
+        return result;
     }
 
     static int planSemesterFor(Group group, int calendarSemester) {
@@ -665,6 +688,111 @@ public class ScheduleGeneratorService {
         return roomRepository.findAllById(roomIds);
     }
 
+    private Map<String, Set<Integer>> allowedPairsByStudyForm(Map<String, List<Integer>> raw) {
+        Map<String, Set<Integer>> result = new HashMap<>();
+        if (raw == null) return result;
+        for (Map.Entry<String, List<Integer>> entry : raw.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) continue;
+            Set<Integer> pairs = new HashSet<>();
+            for (Integer pair : entry.getValue()) {
+                if (pair != null && pair > 0) pairs.add(pair);
+            }
+            if (!pairs.isEmpty()) result.put(normalizeStudyForm(entry.getKey()), pairs);
+        }
+        return result;
+    }
+
+    private List<TimeSlot> allowedSlotsForTask(Task task, List<TimeSlot> slots,
+                                               Map<String, Set<Integer>> allowedPairsByStudyForm) {
+        return allowedSlotsForGroups(task.groups(), slots, allowedPairsByStudyForm);
+    }
+
+    static List<TimeSlot> allowedSlotsForGroups(List<Group> groups, List<TimeSlot> slots,
+                                                Map<String, Set<Integer>> allowedPairsByStudyForm) {
+        if (allowedPairsByStudyForm == null || allowedPairsByStudyForm.isEmpty()) return slots;
+        Set<Integer> allowed = null;
+        for (Group group : groups) {
+            Set<Integer> groupPairs = allowedPairsByStudyForm.get(normalizeStudyForm(group.getStudyForm()));
+            if (groupPairs == null || groupPairs.isEmpty()) continue;
+            if (allowed == null) {
+                allowed = new HashSet<>(groupPairs);
+            } else {
+                allowed.retainAll(groupPairs);
+            }
+        }
+        if (allowed == null) return slots;
+        Set<Integer> finalAllowed = allowed;
+        return slots.stream().filter(slot -> finalAllowed.contains(slot.getPairNumber())).toList();
+    }
+
+    static String normalizeStudyForm(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private Map<UUID, Set<UUID>> allowedRoomsByGroup(List<GeneratorRequest.GroupRoomBinding> bindings) {
+        Map<UUID, Set<UUID>> result = new HashMap<>();
+        if (bindings == null) return result;
+        for (GeneratorRequest.GroupRoomBinding binding : bindings) {
+            if (binding == null || binding.getGroupIds() == null || binding.getGroupIds().isEmpty()
+                    || binding.getRoomIds() == null || binding.getRoomIds().isEmpty()) {
+                continue;
+            }
+            for (UUID groupId : binding.getGroupIds()) {
+                if (groupId == null) continue;
+                result.computeIfAbsent(groupId, ignored -> new HashSet<>()).addAll(binding.getRoomIds());
+            }
+        }
+        return result;
+    }
+
+    private List<Room> allowedRoomsForTask(Task task, List<Room> rooms, Map<UUID, Set<UUID>> allowedRoomsByGroup) {
+        return allowedRoomsForGroups(task.groups(), rooms, allowedRoomsByGroup);
+    }
+
+    private String describeRoomBindings(Map<UUID, Set<UUID>> bindings, List<Group> groups, List<Room> rooms) {
+        Map<UUID, String> groupNames = groups.stream()
+                .collect(java.util.stream.Collectors.toMap(Group::getId, Group::getName));
+        Map<UUID, String> roomNumbers = rooms.stream()
+                .collect(java.util.stream.Collectors.toMap(Room::getId, Room::getNumber));
+        return bindings.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> groupNames.getOrDefault(entry.getKey(), ""),
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(entry -> groupNames.getOrDefault(entry.getKey(), entry.getKey().toString()) + ": "
+                        + entry.getValue().stream()
+                        .map(roomId -> roomNumbers.getOrDefault(roomId, roomId.toString()))
+                        .sorted(String.CASE_INSENSITIVE_ORDER)
+                        .collect(java.util.stream.Collectors.joining(", ")))
+                .collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    private String describeAllowedPairs(Map<String, Set<Integer>> allowedPairsByStudyForm) {
+        return allowedPairsByStudyForm.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + ": " + entry.getValue().stream()
+                        .sorted()
+                        .map(String::valueOf)
+                        .collect(java.util.stream.Collectors.joining(", ")))
+                .collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    static List<Room> allowedRoomsForGroups(List<Group> groups, List<Room> rooms,
+                                            Map<UUID, Set<UUID>> allowedRoomsByGroup) {
+        if (allowedRoomsByGroup == null || allowedRoomsByGroup.isEmpty()) return rooms;
+        Set<UUID> allowed = null;
+        for (Group group : groups) {
+            Set<UUID> groupRooms = allowedRoomsByGroup.get(group.getId());
+            if (groupRooms == null || groupRooms.isEmpty()) continue;
+            if (allowed == null) {
+                allowed = new HashSet<>(groupRooms);
+            } else {
+                allowed.retainAll(groupRooms);
+            }
+        }
+        if (allowed == null) return rooms;
+        Set<UUID> finalAllowed = allowed;
+        return rooms.stream().filter(room -> finalAllowed.contains(room.getId())).toList();
+    }
+
     private List<String> normalizeFilter(List<String> values, String single) {
         List<String> result = new ArrayList<>();
         if (values != null) {
@@ -711,7 +839,9 @@ public class ScheduleGeneratorService {
 
     private Placement tryPlaceTask(Task task, List<TimeSlot> slots,
                                    List<Teacher> allTeachers,
-                                   List<Room> rooms, boolean avoidTeacher, boolean avoidRoom,
+                                   List<Room> rooms, Map<UUID, Set<UUID>> allowedRoomsByGroup,
+                                   Map<String, Set<Integer>> allowedPairsByStudyForm,
+                                   boolean avoidTeacher, boolean avoidRoom,
                                    boolean avoidGroup, boolean respectRoomTypes, boolean respectTeacherNorm,
                                    int maxPairsPerDayPerGroup,
                                    Map<String, Object> constraints,
@@ -723,7 +853,8 @@ public class ScheduleGeneratorService {
         List<Teacher> candidates = new ArrayList<>(task.candidates() == null || task.candidates().isEmpty() ? allTeachers : task.candidates());
         java.util.Collections.shuffle(candidates, random);
         candidates.sort(Comparator.comparingInt((Teacher t) -> teacherLoad(t, busyTeacher)));
-        List<Room> orderedRooms = orderRooms(task, rooms, random);
+        List<Room> orderedRooms = orderRooms(task, allowedRoomsForTask(task, rooms, allowedRoomsByGroup), random);
+        List<TimeSlot> taskSlots = allowedSlotsForTask(task, slots, allowedPairsByStudyForm);
         List<LocalDate> shuffledDays = new ArrayList<>(days);
         java.util.Collections.shuffle(shuffledDays, random);
         List<LocalDate> orderedDays = orderDays(shuffledDays, task);
@@ -734,7 +865,7 @@ public class ScheduleGeneratorService {
             for (Teacher teacher : candidates) {
                 if (violatesAvoidTeacherOnDay(teacher, day, constraints, relaxSoft)) continue;
                 if (respectTeacherNorm && teacherWeeklyOverloaded(teacher, busyTeacher, days, 10)) continue;
-                List<TimeSlot> shuffledSlots = new ArrayList<>(slots);
+                List<TimeSlot> shuffledSlots = new ArrayList<>(taskSlots);
                 java.util.Collections.shuffle(shuffledSlots, random);
                 List<TimeSlot> orderedSlots = orderSlots(shuffledSlots, task, teacher, day, teacherDaySlots, relaxSoft);
                 for (TimeSlot slot : orderedSlots) {
@@ -783,6 +914,8 @@ public class ScheduleGeneratorService {
 
     private String diagnoseUnplacedReason(Task task, List<TimeSlot> slots,
                                           List<Teacher> allTeachers, List<Room> rooms,
+                                          Map<UUID, Set<UUID>> allowedRoomsByGroup,
+                                          Map<String, Set<Integer>> allowedPairsByStudyForm,
                                           boolean avoidTeacher, boolean avoidRoom, boolean avoidGroup,
                                           boolean respectRoomTypes, boolean respectTeacherNorm,
                                           int maxPairsPerDayPerGroup,
@@ -795,7 +928,12 @@ public class ScheduleGeneratorService {
                 : task.candidates();
         if (candidates.isEmpty()) return "Нет свободного преподавателя";
 
-        List<Room> matchingRooms = rooms.stream()
+        List<TimeSlot> taskSlots = allowedSlotsForTask(task, slots, allowedPairsByStudyForm);
+        if (taskSlots.isEmpty()) return "Нет разрешённых пар для формы обучения";
+
+        List<Room> taskRooms = allowedRoomsForTask(task, rooms, allowedRoomsByGroup);
+        if (taskRooms.isEmpty()) return "Нет аудитории, разрешённой для группы";
+        List<Room> matchingRooms = taskRooms.stream()
                 .filter(room -> !respectRoomTypes || roomMatches(task.subject(), task.lessonType(), room))
                 .toList();
         if (matchingRooms.isEmpty()) return "Нет свободной аудитории нужного типа";
@@ -813,7 +951,7 @@ public class ScheduleGeneratorService {
                 continue;
             }
             hasAvailableDay = true;
-            for (TimeSlot slot : slots) {
+            for (TimeSlot slot : taskSlots) {
                 String slotKey = day + "|" + slot.getId();
                 if (avoidGroup && anyGroupBusy(task, busyGroup, slotKey)) continue;
                 anyGroupFree = true;

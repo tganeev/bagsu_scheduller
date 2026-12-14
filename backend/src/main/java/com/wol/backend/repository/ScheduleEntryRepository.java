@@ -57,6 +57,15 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
 
     List<ScheduleEntry> findByVersionId(UUID versionId);
 
+    long countByVersionId(UUID versionId);
+
+    @Query("SELECT e.id FROM ScheduleEntry e WHERE e.version.id = :versionId")
+    List<UUID> findIdsByVersionId(@Param("versionId") UUID versionId);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM ScheduleEntry e WHERE e.version.id = :versionId")
+    int deleteByVersionId(@Param("versionId") UUID versionId);
+
     @Query("SELECT e FROM ScheduleEntry e " +
             "LEFT JOIN FETCH e.timeSlot " +
             "LEFT JOIN FETCH e.group " +

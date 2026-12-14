@@ -349,11 +349,6 @@ public class ScheduleService {
         return new PublishResponse(entries.size(), "Опубликовано пар: " + entries.size());
     }
 
-    @Transactional(readOnly = true)
-    public List<ScheduleVersion> getVersions() {
-        return scheduleVersionRepository.findAllByOrderByCreatedAtDesc();
-    }
-
     @Transactional
     public PublishResponse publishVersion(UUID versionId) {
         ScheduleVersion version = findVersion(versionId);

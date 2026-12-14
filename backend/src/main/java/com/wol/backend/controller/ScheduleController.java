@@ -7,9 +7,10 @@ import com.wol.backend.dto.PublishRequest;
 import com.wol.backend.dto.PublishResponse;
 import com.wol.backend.dto.ScheduleEntryRequest;
 import com.wol.backend.dto.ScheduleEntryResponse;
+import com.wol.backend.dto.ScheduleVersionResponse;
 import com.wol.backend.entity.ScheduleStatus;
-import com.wol.backend.entity.ScheduleVersion;
 import com.wol.backend.service.ScheduleService;
+import com.wol.backend.service.ScheduleVersionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +32,12 @@ import java.util.UUID;
 public class ScheduleController {
 
     private final ScheduleService scheduleService;
+    private final ScheduleVersionService scheduleVersionService;
 
-    public ScheduleController(ScheduleService scheduleService) {
+    public ScheduleController(ScheduleService scheduleService,
+                              ScheduleVersionService scheduleVersionService) {
         this.scheduleService = scheduleService;
+        this.scheduleVersionService = scheduleVersionService;
     }
 
     @GetMapping
@@ -97,8 +101,8 @@ public class ScheduleController {
     }
 
     @GetMapping("/versions")
-    public List<ScheduleVersion> getVersions() {
-        return scheduleService.getVersions();
+    public List<ScheduleVersionResponse> getVersions() {
+        return scheduleVersionService.listVersions();
     }
 
     @PostMapping("/versions/{id}/publish")

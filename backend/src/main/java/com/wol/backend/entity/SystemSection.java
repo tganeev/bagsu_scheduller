@@ -13,6 +13,7 @@ public enum SystemSection {
     GENERATOR("Генератор расписания"),
     AI_ASSISTANT("AI Ассистент"),
     SCHEDULE_BUILDER("Конструктор расписания"),
+    VERSION_MANAGEMENT("Управление версиями"),
     CONDUCTED_CONTROL("Управление проведением занятий"),
     SCHEDULE_GRAPH("Визуализация графа расписания"),
     SETTINGS("Настройки"),

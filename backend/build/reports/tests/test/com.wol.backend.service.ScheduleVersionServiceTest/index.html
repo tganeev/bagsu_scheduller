@@ -3,7 +3,7 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <meta http-equiv="x-ua-compatible" content="IE=edge"/>
-<title>Test results - com.wol.backend.service.GroupProgressServiceTest</title>
+<title>Test results - com.wol.backend.service.ScheduleVersionServiceTest</title>
 <link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
 <link href="../css/style.css" rel="stylesheet" type="text/css"/>
 <script src="../js/report.js" type="text/javascript"></script>
@@ -12,7 +12,7 @@
 <div id="content">
 <div class="breadcrumbs">
 <a class="breadcrumb" href="../index.html">all</a> &gt; 
-<span class="breadcrumb">com.wol.backend.service.GroupProgressServiceTest</span>
+<span class="breadcrumb">com.wol.backend.service.ScheduleVersionServiceTest</span>
 </div>
 <div class="tab-container">
 <ul class="tabLinks">
@@ -22,7 +22,7 @@
 </ul>
 <div class="tab">
 <h2>Gradle Test Run :test</h2>
-<h1>GroupProgressServiceTest</h1>
+<h1>ScheduleVersionServiceTest</h1>
 <div class="tab-container">
 <ul class="tabLinks">
 <li>
@@ -62,7 +62,7 @@
 </td>
 <td>
 <div class="infoBox duration">
-<div class="counter">0.069s</div>
+<div class="counter">0.054s</div>
 <p>duration</p>
 </div>
 </td>
@@ -93,30 +93,30 @@
 </thead>
 <tbody>
 <tr>
-<td class="success">calculatesPlanFactAndPromotesWhenYearPlanIsComplete()</td>
-<td class="path" hidden="">calculatesPlanFactAndPromotesWhenYearPlanIsComplete()</td>
+<td class="success">computesNextVersionNumberWithinPeriod()</td>
+<td class="path" hidden="">computesNextVersionNumberWithinPeriod()</td>
 <td>1</td>
 <td>0</td>
 <td>0</td>
-<td data-sort-value="10">0.010s</td>
+<td data-sort-value="8">0.008s</td>
 <td class="success" data-sort-value="100">100%</td>
 </tr>
 <tr>
-<td class="success">deletesGroupWithScheduleEntriesAndReports()</td>
-<td class="path" hidden="">deletesGroupWithScheduleEntriesAndReports()</td>
-<td>1</td>
-<td>0</td>
-<td>0</td>
-<td data-sort-value="36">0.036s</td>
-<td class="success" data-sort-value="100">100%</td>
-</tr>
-<tr>
-<td class="success">rejectsPromotionWhenYearPlanIsBelowThreshold()</td>
-<td class="path" hidden="">rejectsPromotionWhenYearPlanIsBelowThreshold()</td>
+<td class="success">deletesVersionWithoutEntries()</td>
+<td class="path" hidden="">deletesVersionWithoutEntries()</td>
 <td>1</td>
 <td>0</td>
 <td>0</td>
 <td data-sort-value="16">0.016s</td>
+<td class="success" data-sort-value="100">100%</td>
+</tr>
+<tr>
+<td class="success">returnsCompactNamePeriodAndSavedReport()</td>
+<td class="path" hidden="">returnsCompactNamePeriodAndSavedReport()</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td data-sort-value="24">0.024s</td>
 <td class="success" data-sort-value="100">100%</td>
 </tr>
 </tbody>
@@ -127,12 +127,12 @@
 <h2>standard output</h2>
 <span class="code">
 <div class="clipboard-copy-btn-container">
-<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-com.wol.backend.service.GroupProgressServiceTest">Copy</button>
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-com.wol.backend.service.ScheduleVersionServiceTest">Copy</button>
 </div>
-<pre id="root-0-test-stdout-com.wol.backend.service.GroupProgressServiceTest">2026-12-13T21:36:22.825+05:00  INFO 75340 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-13T21:36:22.826+05:00  INFO 75340 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
-2026-12-13T21:36:22.826+05:00  INFO 75340 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.GroupProgressServiceTest]: GroupProgressServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-13T21:36:22.827+05:00  INFO 75340 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.GroupProgressServiceTest
+<pre id="root-0-test-stdout-com.wol.backend.service.ScheduleVersionServiceTest">2026-12-14T16:19:25.222+05:00  INFO 274108 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ScheduleVersionServiceTest]: ScheduleVersionServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-14T16:19:25.223+05:00  INFO 274108 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ScheduleVersionServiceTest
+2026-12-14T16:19:25.223+05:00  INFO 274108 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ScheduleVersionServiceTest]: ScheduleVersionServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-14T16:19:25.224+05:00  INFO 274108 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ScheduleVersionServiceTest
 </pre>
 </span>
 </div>
@@ -146,7 +146,7 @@
 <input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
 </label>
 </div>Generated by 
-<a href="https://www.gradle.org">Gradle 9.8.2</a> at Dec 13, 2026, 9:36:24 PM</p>
+<a href="https://www.gradle.org">Gradle 9.8.2</a> at Dec 14, 2026, 4:19:25 PM</p>
 </div>
 </div>
 </body>

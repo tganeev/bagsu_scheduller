@@ -57,12 +57,14 @@ class RbacSecurityIntegrationTest {
         login("admin", "admin")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.permissions.length()").value(16));
+                .andExpect(jsonPath("$.permissions.length()").value(17))
+                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("VERSION_MANAGEMENT")));
 
         login("scheduler", "scheduler")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("SCHEDULER"))
                 .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("SCHEDULE_BUILDER")))
+                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("VERSION_MANAGEMENT")))
                 .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.hasItem("SETTINGS"))));
 

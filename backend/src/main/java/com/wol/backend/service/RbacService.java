@@ -342,6 +342,7 @@ public class RbacService {
                 SystemSection.GENERATOR,
                 SystemSection.AI_ASSISTANT,
                 SystemSection.SCHEDULE_BUILDER,
+                SystemSection.VERSION_MANAGEMENT,
                 SystemSection.SCHEDULE_GRAPH
         )));
         roles.put("DEAN", new RoleDefinition("Декан", EnumSet.of(

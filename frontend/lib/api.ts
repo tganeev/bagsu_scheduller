@@ -136,6 +136,14 @@ export const scheduleApi = {
 
   getVersions: () => fetchApi<ScheduleVersion[]>("/schedule/versions"),
 
+  getVersionManagement: () => fetchApi<ScheduleVersion[]>("/admin/schedule/versions"),
+
+  getVersionReport: (versionId: string) =>
+    fetchApi<Record<string, unknown>>(`/admin/schedule/versions/${versionId}/report`),
+
+  deleteVersion: (versionId: string) =>
+    fetchApi<void>(`/admin/schedule/versions/${versionId}`, { method: "DELETE" }),
+
   getGraph: (versionId?: string) => {
     const params = new URLSearchParams();
     if (versionId) params.set("versionId", versionId);

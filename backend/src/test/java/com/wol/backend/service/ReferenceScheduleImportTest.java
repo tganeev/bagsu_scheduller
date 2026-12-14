@@ -1,12 +1,15 @@
 package com.wol.backend.service;
 
 import com.wol.backend.dto.GeneratorRequest;
+import com.wol.backend.dto.GeneratorRequest.GroupRoomBinding;
 import com.wol.backend.dto.GeneratorResult;
+import com.wol.backend.entity.Room;
 import com.wol.backend.entity.ScheduleEntry;
 import com.wol.backend.entity.ScheduleStatus;
 import com.wol.backend.entity.TeacherReport;
 import com.wol.backend.repository.CurriculumRepository;
 import com.wol.backend.repository.GroupRepository;
+import com.wol.backend.repository.RoomRepository;
 import com.wol.backend.repository.ScheduleEntryRepository;
 import com.wol.backend.repository.SubjectRepository;
 import com.wol.backend.repository.TeacherReportRepository;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +40,8 @@ class ReferenceScheduleImportTest {
     private ReferenceScheduleImporter referenceScheduleImporter;
     @Autowired
     private GroupRepository groupRepository;
+    @Autowired
+    private RoomRepository roomRepository;
     @Autowired
     private TeacherRepository teacherRepository;
     @Autowired
@@ -117,6 +123,38 @@ class ReferenceScheduleImportTest {
                 timeMatch, teacherMatch, similarity, generated.size());
 
         assertThat(similarity).isGreaterThan(0.25);
+    }
+
+    @Test
+    @Transactional
+    void generationUsesOnlyRoomsBoundToGroup() {
+        var group = groupRepository.findAll().stream()
+                .filter(candidate -> FACULTY.equals(candidate.getFaculty()))
+                .filter(candidate -> !curriculumRepository.findByGroupIdOrderBySubjectNameAsc(candidate.getId()).isEmpty())
+                .findFirst()
+                .orElseThrow();
+        Room allowedRoom = roomRepository.findAll().stream()
+                .filter(room -> "404".equals(room.getNumber()))
+                .findFirst()
+                .orElseThrow();
+
+        GeneratorRequest request = new GeneratorRequest(group.getFaculty(), WEEK_START, true, true, true, true);
+        request.setEndDate(WEEK_START.plusDays(5));
+        request.setGroupIds(List.of(group.getId()));
+        request.setGroupRoomBindings(List.of(
+                new GroupRoomBinding(List.of(group.getId()), List.of(allowedRoom.getId()))));
+        request.setAllowedPairsByStudyForm(Map.of(group.getStudyForm(), List.of(1, 2, 3, 4)));
+
+        GeneratorResult result = scheduleGeneratorService.generate(request);
+
+        assertThat(result.generatedCount()).as("message=%s constraints=%s reasons=%s unplaced=%s", result.message(), result.appliedConstraints(), result.unplacedReasons(), result.unplaced()).isGreaterThan(0);
+        assertThat(result.appliedConstraints())
+                .anyMatch(constraint -> constraint.contains("Закреплённые аудитории")
+                        && constraint.contains("404"));
+        List<ScheduleEntry> entries = scheduleEntryRepository.findByVersionId(result.versionId());
+        assertThat(entries).isNotEmpty()
+                .allMatch(entry -> entry.getRoom() != null
+                        && allowedRoom.getId().equals(entry.getRoom().getId()));
     }
 
     @Test

@@ -18,6 +18,8 @@ public class GeneratorRequest {
     private String group;
     private java.util.List<java.util.UUID> groupIds;
     private java.util.List<java.util.UUID> roomIds;
+    private java.util.List<GroupRoomBinding> groupRoomBindings;
+    private java.util.Map<String, java.util.List<Integer>> allowedPairsByStudyForm;
     private boolean avoidTeacherConflicts = true;
     private boolean avoidRoomConflicts = true;
     private boolean avoidGroupConflicts = true;
@@ -53,6 +55,8 @@ public class GeneratorRequest {
     public String group() { return group; }
     public java.util.List<java.util.UUID> groupIds() { return groupIds; }
     public java.util.List<java.util.UUID> roomIds() { return roomIds; }
+    public java.util.List<GroupRoomBinding> groupRoomBindings() { return groupRoomBindings; }
+    public java.util.Map<String, java.util.List<Integer>> allowedPairsByStudyForm() { return allowedPairsByStudyForm; }
     public boolean avoidTeacherConflicts() { return avoidTeacherConflicts; }
     public boolean avoidRoomConflicts() { return avoidRoomConflicts; }
     public boolean avoidGroupConflicts() { return avoidGroupConflicts; }
@@ -90,6 +94,10 @@ public class GeneratorRequest {
     public void setGroupIds(java.util.List<java.util.UUID> groupIds) { this.groupIds = groupIds; }
     public java.util.List<java.util.UUID> getRoomIds() { return roomIds; }
     public void setRoomIds(java.util.List<java.util.UUID> roomIds) { this.roomIds = roomIds; }
+    public java.util.List<GroupRoomBinding> getGroupRoomBindings() { return groupRoomBindings; }
+    public void setGroupRoomBindings(java.util.List<GroupRoomBinding> groupRoomBindings) { this.groupRoomBindings = groupRoomBindings; }
+    public java.util.Map<String, java.util.List<Integer>> getAllowedPairsByStudyForm() { return allowedPairsByStudyForm; }
+    public void setAllowedPairsByStudyForm(java.util.Map<String, java.util.List<Integer>> allowedPairsByStudyForm) { this.allowedPairsByStudyForm = allowedPairsByStudyForm; }
     public boolean isAvoidTeacherConflicts() { return avoidTeacherConflicts; }
     public void setAvoidTeacherConflicts(boolean avoidTeacherConflicts) { this.avoidTeacherConflicts = avoidTeacherConflicts; }
     public boolean isAvoidRoomConflicts() { return avoidRoomConflicts; }
@@ -106,4 +114,21 @@ public class GeneratorRequest {
     public void setMaxPairsPerDayPerGroup(Integer maxPairsPerDayPerGroup) { this.maxPairsPerDayPerGroup = maxPairsPerDayPerGroup; }
     public Map<String, Object> getConstraints() { return constraints; }
     public void setConstraints(Map<String, Object> constraints) { this.constraints = constraints; }
+
+    public static class GroupRoomBinding {
+        private java.util.List<java.util.UUID> groupIds;
+        private java.util.List<java.util.UUID> roomIds;
+
+        public GroupRoomBinding() {}
+
+        public GroupRoomBinding(java.util.List<java.util.UUID> groupIds, java.util.List<java.util.UUID> roomIds) {
+            this.groupIds = groupIds;
+            this.roomIds = roomIds;
+        }
+
+        public java.util.List<java.util.UUID> getGroupIds() { return groupIds; }
+        public void setGroupIds(java.util.List<java.util.UUID> groupIds) { this.groupIds = groupIds; }
+        public java.util.List<java.util.UUID> getRoomIds() { return roomIds; }
+        public void setRoomIds(java.util.List<java.util.UUID> roomIds) { this.roomIds = roomIds; }
+    }
 }
