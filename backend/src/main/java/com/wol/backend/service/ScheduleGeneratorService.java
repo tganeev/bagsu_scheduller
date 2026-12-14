@@ -376,7 +376,12 @@ public class ScheduleGeneratorService {
                 appliedConstraints, unplacedConstraints, version.getId(), version.getName(), merged.mergedCount(), unplacedReasons);
     }
 
-    private List<CurriculumEntry> buildCurricula(List<Group> groups, int semester) {
+    static int planSemesterFor(Group group, int calendarSemester) {
+        int course = group.getCourse() == null || group.getCourse() < 1 ? 1 : group.getCourse();
+        return Math.max(1, course * 2 - (calendarSemester == 1 ? 1 : 0));
+    }
+
+    List<CurriculumEntry> buildCurricula(List<Group> groups, int calendarSemester) {
         List<CurriculumEntry> result = new ArrayList<>();
         for (Group group : groups) {
             List<CurriculumEntry> legacy = curriculumRepository.findByGroupIdOrderBySubjectNameAsc(group.getId());
@@ -388,9 +393,10 @@ public class ScheduleGeneratorService {
             if (plan == null || plan.getItems().isEmpty()) {
                 continue;
             }
+            int planSemester = planSemesterFor(group, calendarSemester);
             boolean hasSemesters = plan.getItems().stream().anyMatch(item -> item.getSemester() != null);
             List<CurriculumPlanItem> items = hasSemesters
-                    ? plan.getItems().stream().filter(item -> Integer.valueOf(semester).equals(item.getSemester())).toList()
+                    ? plan.getItems().stream().filter(item -> Integer.valueOf(planSemester).equals(item.getSemester())).toList()
                     : plan.getItems();
             Map<String, PlanHours> hoursBySubject = new LinkedHashMap<>();
             for (CurriculumPlanItem item : items) {

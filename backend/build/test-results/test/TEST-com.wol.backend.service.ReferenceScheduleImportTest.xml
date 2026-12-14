@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-13T16:07:17.156Z" hostname="kk-c6.ufa.21-school.ru" time="1.171">
+<testsuite name="com.wol.backend.service.ReferenceScheduleImportTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-13T16:36:22.893Z" hostname="kk-c6.ufa.21-school.ru" time="1.196">
   <properties/>
-  <testcase name="publishSupportsCourseFilter()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.456"/>
-  <testcase name="bulkDeleteRemovesTeacherReportsForDeletedEntries()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.207"/>
-  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.182"/>
-  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.145"/>
-  <testcase name="masterViewSupportsFacultyAndCourseFilters()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.089"/>
-  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.084"/>
-  <system-out><![CDATA[2026-12-13T21:07:17.156+05:00  INFO 67048 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-13T21:07:17.157+05:00  INFO 67048 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
-2026-12-13T21:07:17.158+05:00  INFO 67048 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-13T21:07:17.158+05:00  INFO 67048 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
-2026-12-13T21:07:17.583+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
-2026-12-13T21:07:17.804+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
-2026-12-13T21:07:17.998+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
-2026-12-13T21:07:18.063+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
-2026-12-13T21:07:18.111+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление персоналом в системе государственной и муниципальной службы (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.112+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управленческая реклама в системе государственного и муниципального управления (ОБГ-21-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.113+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление персоналом в системе государственной и муниципальной службы (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.115+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление территориальным развитием (ОБГ-42-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.116+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управленческая реклама в системе государственного и муниципального управления (ОБГ-21-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.117+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Искусственный интеллект в государственном управлении (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.119+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление перевозками в системе государственного и муниципального управления (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
-2026-12-13T21:07:18.121+05:00  WARN 67048 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Цифровая трансформация государственного управления (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
-Reference similarity: time=0.23, teacher=0.31, overall=0.27, generated=75
-2026-12-13T21:07:18.213+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
-2026-12-13T21:07:18.298+05:00  INFO 67048 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
+  <testcase name="publishSupportsCourseFilter()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.508"/>
+  <testcase name="bulkDeleteRemovesTeacherReportsForDeletedEntries()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.215"/>
+  <testcase name="importsReferenceScheduleIntoDirectoriesAndTimetable()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.172"/>
+  <testcase name="generatedScheduleReachesReferencePatterns()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.137"/>
+  <testcase name="masterViewSupportsFacultyAndCourseFilters()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.079"/>
+  <testcase name="bulkDeleteRemovesEntriesByGroupsAndFaculty()" classname="com.wol.backend.service.ReferenceScheduleImportTest" time="0.077"/>
+  <system-out><![CDATA[2026-12-13T21:36:22.894+05:00  INFO 75340 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T21:36:22.895+05:00  INFO 75340 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+2026-12-13T21:36:22.895+05:00  INFO 75340 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.wol.backend.service.ReferenceScheduleImportTest]: ReferenceScheduleImportTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T21:36:22.895+05:00  INFO 75340 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.wol.backend.WolBackendApplication for test class com.wol.backend.service.ReferenceScheduleImportTest
+2026-12-13T21:36:23.374+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-13T21:36:23.602+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-13T21:36:23.786+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=301, curricula=93
+2026-12-13T21:36:23.858+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
+2026-12-13T21:36:23.902+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управленческая реклама в системе государственного и муниципального управления (ОБГ-21-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.904+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Цифровая трансформация государственного управления (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.904+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Система муниципального управления (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.905+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление персоналом в системе государственной и муниципальной службы (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.906+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Управление персоналом в системе государственной и муниципальной службы (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.906+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Цифровая трансформация государственного управления (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.906+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Искусственный интеллект в государственном управлении (ОБГ-41-3), PRACTICE — Превышен лимит нагрузки преподавателя
+2026-12-13T21:36:23.907+05:00  WARN 75340 --- [    Test worker] c.w.b.service.ScheduleGeneratorService   : Пара не размещена: Технология управленческого общения на государственной и муниципальной службе (ОБГ-31-3), PRACTICE — Превышен лимит нагрузки преподавателя
+Reference similarity: time=0.24, teacher=0.32, overall=0.28, generated=75
+2026-12-13T21:36:23.988+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
+2026-12-13T21:36:24.064+05:00  INFO 75340 --- [    Test worker] c.w.b.service.ReferenceScheduleImporter  : Reference schedule imported: groups=9, teachers=27, subjects=44, rooms=23, entries=0, curricula=0
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
