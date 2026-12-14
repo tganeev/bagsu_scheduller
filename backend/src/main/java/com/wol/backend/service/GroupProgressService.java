@@ -84,7 +84,7 @@ public class GroupProgressService {
             return new GroupCurriculumResponse.Curriculum(List.of());
         }
 
-        List<ScheduleEntry> entries = scheduleEntryRepository.findByGroupId(group.getId());
+        List<ScheduleEntry> entries = scheduleEntryRepository.findPublishedByGroupId(group.getId());
         Map<UUID, Integer> actualByEntry = actualHoursByEntry(group.getId());
         int course = safeCourse(group.getCourse());
 
@@ -256,7 +256,7 @@ public class GroupProgressService {
             Period empty = new Period(0, 0, 0, 0, 0, 0);
             return new Computation(empty, empty, empty, empty, List.of());
         }
-        List<ScheduleEntry> entries = scheduleEntryRepository.findByGroupId(group.getId());
+        List<ScheduleEntry> entries = scheduleEntryRepository.findPublishedByGroupId(group.getId());
         Map<UUID, Integer> actualByEntry = actualHoursByEntry(group.getId());
 
         int course = safeCourse(group.getCourse());

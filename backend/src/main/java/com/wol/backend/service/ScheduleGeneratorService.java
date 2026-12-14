@@ -494,7 +494,8 @@ public class ScheduleGeneratorService {
                 int lecturePairs = hoursToPairsForPeriod(c.getLectureHours(), fallbackWeeks);
                 int practicePairs = hoursToPairsForPeriod(c.getPracticeHours(), fallbackWeeks);
                 int totalPairs = hoursToPairsForPeriod(c.getTotalHours(), fallbackWeeks);
-                int remaining = Math.max(0, totalPairs - lecturePairs - practicePairs);
+                boolean hasExplicitSplit = c.getLectureHours() != null || c.getPracticeHours() != null;
+                int remaining = hasExplicitSplit ? 0 : Math.max(0, totalPairs - lecturePairs - practicePairs);
                 addTasks(tasks, c, candidates, LessonType.LECTURE, lecturePairs, fallbackDays, "FB");
                 addTasks(tasks, c, candidates, LessonType.PRACTICE, practicePairs, fallbackDays, "FB");
                 addTasks(tasks, c, candidates, LessonType.PRACTICE, remaining, fallbackDays, "FBREM");
@@ -504,6 +505,7 @@ public class ScheduleGeneratorService {
             int totalPairs = pairCount(c.getTotalHours());
             int lecturePairs = pairCount(c.getLectureHours());
             int practicePairs = pairCount(c.getPracticeHours());
+            boolean hasExplicitSplit = c.getLectureHours() != null || c.getPracticeHours() != null;
             if (totalPairs <= 0) totalPairs = lecturePairs + practicePairs;
             if (lecturePairs > totalPairs) lecturePairs = totalPairs;
             if (practicePairs > totalPairs - lecturePairs) practicePairs = totalPairs - lecturePairs;
@@ -519,7 +521,10 @@ public class ScheduleGeneratorService {
                 int totalWeekly = academicCalendarService.allocatedPairs(totalPairs, context.studyWeeks(), weekNumber);
                 int lectureWeekly = Math.min(totalWeekly,
                         academicCalendarService.allocatedPairs(lecturePairs, context.studyWeeks(), weekNumber));
-                int practiceWeekly = Math.max(0, totalWeekly - lectureWeekly);
+                int practiceWeekly = hasExplicitSplit
+                        ? Math.min(Math.max(0, totalWeekly - lectureWeekly),
+                                academicCalendarService.allocatedPairs(practicePairs, context.studyWeeks(), weekNumber))
+                        : Math.max(0, totalWeekly - lectureWeekly);
                 String prefix = "CAL|" + weekNumber;
                 addTasks(tasks, c, candidates, LessonType.LECTURE, lectureWeekly, dates, prefix + "|LEC");
                 addTasks(tasks, c, candidates, LessonType.PRACTICE, practiceWeekly, dates, prefix + "|PR");

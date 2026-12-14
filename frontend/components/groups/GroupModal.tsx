@@ -175,7 +175,7 @@ export default function GroupModal({
 
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-[#374151]">
-              Учебный план
+              Рабочий учебный план группы
             </span>
             <select {...form.register("curriculumPlanId")} className={INPUT_CLASS}>
               <option value="">Не назначен</option>

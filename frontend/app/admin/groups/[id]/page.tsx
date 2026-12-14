@@ -432,13 +432,13 @@ export default function GroupDetailPage() {
             Группы
           </Link>
           <span>/</span>
-          <span className="text-[#1f2937]">{group.name}</span>
+          <span className="text-[#1f2937]">Рабочий учебный план группы {group.name}</span>
         </nav>
 
         <header className="rounded-[10px] border border-[#e5e7eb] bg-white px-5 py-5 shadow-sm md:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h1 className="text-xl font-bold text-[#1f2937]">Группа {group.name}</h1>
+              <h1 className="text-xl font-bold text-[#1f2937]">Рабочий учебный план группы {group.name}</h1>
               <p className="mt-1 text-[13px] text-[#6b7280]">{group.faculty}</p>
               <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-md bg-[#eff6ff] px-2.5 py-1 text-[#2563eb]">
@@ -449,8 +449,8 @@ export default function GroupDetailPage() {
                 </span>
                 <span className="rounded-md bg-[#f3f4f6] px-2.5 py-1 text-[#4b5563]">
                   {hasPlan
-                    ? `${group.planCode ? `${group.planCode} · ` : ""}${group.planName ?? "Учебный план"}`
-                    : "Учебный план не назначен"}
+                    ? `${group.planCode ? `${group.planCode} · ` : ""}${group.planName ?? "Рабочий учебный план группы"}`
+                    : "Рабочий учебный план группы не назначен"}
                 </span>
               </div>
             </div>
@@ -508,25 +508,25 @@ export default function GroupDetailPage() {
             label="За текущую неделю"
             period={hasPlan && group.week.plannedHours > 0 ? group.week : null}
             hint="Пн–Вс"
-            empty={hasPlan ? "На текущую неделю нет запланированных пар" : "Учебный план не назначен"}
+            empty={hasPlan ? "На текущую неделю нет запланированных пар" : "Рабочий учебный план группы не назначен"}
           />
           <ProgressCard
             label="За текущий семестр"
             period={hasPlan ? group.semester : null}
             hint="Текущий семестр"
-            empty="Учебный план не назначен"
+            empty="Рабочий учебный план группы не назначен"
           />
           <ProgressCard
             label="За текущий учебный год"
             period={hasPlan ? group.year : null}
             hint={`${group.course}-й курс`}
-            empty="Учебный план не назначен"
+            empty="Рабочий учебный план группы не назначен"
           />
           <ProgressCard
             label="За весь учебный план"
             period={hasPlan ? group.total : null}
             hint="Вся программа"
-            empty="Учебный план не назначен"
+            empty="Рабочий учебный план группы не назначен"
           />
         </div>
 
@@ -538,7 +538,7 @@ export default function GroupDetailPage() {
                   {group.planCode || "УП"}
                 </span>
                 <div className="mt-2.5 text-lg leading-tight font-bold text-[#1f2937]">
-                  {group.planName ?? "Учебный план"} · группа {group.name}
+                  {group.planName ?? "Рабочий учебный план группы"} · группа {group.name}
                 </div>
                 <div className="mt-1 text-[13px] text-[#6b7280]">{planScope}</div>
               </div>
@@ -702,7 +702,7 @@ export default function GroupDetailPage() {
         ) : (
           <article className="rounded-[10px] border border-dashed border-[#d1d5db] bg-white px-8 py-12 text-center shadow-sm">
             <div className="text-base font-semibold text-[#1f2937]">
-              Учебный план не назначен
+              Рабочий учебный план группы не назначен
             </div>
             <p className="mt-1 text-sm text-[#6b7280]">
               Назначьте группе учебный план, чтобы видеть дисциплины и прогресс.

@@ -17,7 +17,7 @@ const GROUP_COLUMNS = [
   { key: "course", label: "Курс" },
   { key: "level", label: "Уровень образования" },
   { key: "form", label: "Форма" },
-  { key: "plan", label: "Учебный план" },
+  { key: "plan", label: "Рабочий учебный план группы" },
   { key: "week", label: "Прогресс за неделю" },
   { key: "semester", label: "Прогресс за семестр" },
   { key: "year", label: "Прогресс за год" },
@@ -200,7 +200,7 @@ export default function GroupsPage() {
             className="inline-block max-w-[190px] truncate rounded-md bg-[#eff6ff] px-2.5 py-1 text-xs font-medium text-[#2563eb]"
             title={group.planName ?? ""}
           >
-            {group.planName ?? "Учебный план"}
+            {group.planName ?? "РУП не назначен"}
           </span>
         ) : (
           <span className="inline-block rounded-md bg-[#f3f4f6] px-2.5 py-1 text-xs text-[#9ca3af]">

@@ -16,6 +16,10 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
 
     List<ScheduleEntry> findByGroupId(UUID groupId);
 
+    @Query("SELECT e FROM ScheduleEntry e LEFT JOIN FETCH e.timeSlot LEFT JOIN FETCH e.subject " +
+            "WHERE e.group.id = :groupId AND e.status = com.wol.backend.entity.ScheduleStatus.PUBLISHED")
+    List<ScheduleEntry> findPublishedByGroupId(@Param("groupId") UUID groupId);
+
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM ScheduleEntry e WHERE e.group.id = :groupId")
     void deleteByGroupId(@Param("groupId") UUID groupId);
