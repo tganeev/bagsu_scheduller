@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDEF0 — Составление расписания</title>
+    <style>
+        html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }
+        .page { width: 100%; min-height: 100vh; box-sizing: border-box; padding: 16px 24px; background: #fff; }
+        .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+        h1 { margin: 0; font-size: 28px; font-weight: 700; color: #000; }
+        #breadcrumb { margin: 6px 0 0; font-size: 14px; color: #111; }
+        #backBtn { display: none; padding: 8px 14px; background: #fff; color: #000; border: 1px solid #000; border-radius: 4px; font-size: 14px; cursor: pointer; }
+        #backBtn:hover { background: #fff; }
+        .diagram-wrap { width: 100%; background: #fff; }
+        #diagram svg { width: 100%; height: calc(100vh - 110px); min-height: 760px; display: block; background: #fff; }
+        .idef-svg { background: #fff; }
+        .node-box { fill: #fff; stroke: #000; stroke-width: 2; }
+        .node-box.clickable:hover { fill: #f7f7f7; cursor: pointer; }
+        .node-shadow { fill: #000; }
+        .arrow { stroke: #000; stroke-width: 1.5; fill: none; }
+        .arrow-head { fill: #000; }
+        .label { font-size: 12px; fill: #000; font-family: Arial, sans-serif; }
+        .label-sm { font-size: 10px; fill: #000; font-family: Arial, sans-serif; }
+        .node-number { font-size: 13px; font-weight: bold; fill: #000; }
+        .stamp-text { font-size: 11px; fill: #000; }
+        .stamp-title { font-size: 16px; font-weight: bold; fill: #000; }
+        .arrow-hit { stroke: transparent; stroke-width: 14; fill: none; cursor: grab; }
+        .arrow-hit:active { cursor: grabbing; }
+        .editable-text { cursor: text; }
+        .editable-text:hover { fill: #1d4ed8; }
+        @media print {
+            .page { padding: 8px; }
+            #diagram svg { height: 88vh; min-height: 0; }
+            #backBtn { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="top">
+        <div>
+            <h1>IDEF0 — Составление расписания</h1>
+            <p id="breadcrumb">A-0: Контекстная диаграмма</p>
+        </div>
+        <button id="backBtn">← Назад</button>
+    </div>
+    <div class="diagram-wrap">
+        <div id="diagram"></div>
+    </div>
+</div>
+
+<script>
+const diagrams = {
+    'A-0': {
+        title: 'Составление расписания учебных занятий',
+        nodeLabel: 'A-0',
+        stampTitle: 'Провести планирование и составление расписания',
+        nodes: [
+            { id: 'N1', number: '', title: 'Составление расписания\nучебных занятий', x: 480, y: 260, w: 400, h: 220, next: 'A0' }
+        ],
+        inputs: [
+            { text: 'Учебные планы (РУП)', to: 'N1', y: 310 },
+            { text: 'Расчёт нагрузки кафедр', to: 'N1', y: 365 },
+            { text: 'Аудиторный фонд', to: 'N1', y: 420 }
+        ],
+        controls: [
+            { text: 'Регламент БАГСУ', to: 'N1', x: 613 },
+            { text: 'Приказ Минобрнауки', to: 'N1', x: 747 }
+        ],
+        outputs: [
+            { text: 'Утверждённое расписание', from: 'N1', y: 333 },
+            { text: 'Отчёты о нагрузке', from: 'N1', y: 407 }
+        ],
+        mechanisms: [
+            { text: 'Диспетчер / Учебный отдел', to: 'N1', x: 580 },
+            { text: 'ИС «Расписание»', to: 'N1', x: 780 }
+        ]
+    },
+
+    'A0': {
+        title: 'Декомпозиция процесса (диагональная схема)',
+        nodeLabel: 'A0',
+        stampTitle: 'Деятельность по составлению расписания',
+        nodes: [
+            { id: 'A1', number: '1', title: 'Сбор исходных\nданных (РУП)', x: 90,  y: 95,  w: 165, h: 90, next: 'A1' },
+            { id: 'A2', number: '2', title: 'Планирование\nслотов и аудиторий', x: 285, y: 195, w: 165, h: 90, next: 'A2' },
+            { id: 'A3', number: '3', title: 'Распределение\nнагрузки', x: 480, y: 295, w: 165, h: 90, next: 'A3' },
+            { id: 'A4', number: '4', title: 'Генерация\nи оптимизация', x: 675, y: 395, w: 165, h: 90, next: 'A4' },
+            { id: 'A5', number: '5', title: 'Согласование\nи утверждение', x: 870, y: 495, w: 165, h: 90, next: 'A5' },
+            { id: 'A6', number: '6', title: 'Публикация\nи аналитика', x: 1065, y: 595, w: 165, h: 90, next: 'A6' }
+        ],
+        inputs: [
+            { text: 'Учебные планы (РУП)', to: 'A1', y: 125 },
+            { text: 'Нагрузка кафедр', to: 'A1', y: 160 },
+            { text: 'Аудиторный фонд и слоты', to: 'A2', y: 255 }
+        ],
+        controls: [
+            { text: 'Регламент БАГСУ', to: 'A1', x: 170 },
+            { text: 'Приказ Минобрнауки', to: 'A2', x: 365 },
+            { text: 'Нормы нагрузки', to: 'A3', x: 560 },
+            { text: 'Правила конфликтов', to: 'A4', x: 755 },
+            { text: 'Порядок согласования', to: 'A5', x: 950 }
+        ],
+        outputs: [
+            { text: 'Утверждённое расписание', from: 'A5', y: 540 },
+            { text: 'Отчёты и публикация', from: 'A6', y: 640 }
+        ],
+        mechanisms: [
+            { text: 'Диспетчер / учебный отдел', to: 'A1', x: 170 },
+            { text: 'ИС «Расписание»', to: 'A3', x: 560 },
+            { text: 'Генератор / БД', to: 'A4', x: 755 },
+            { text: 'Web / API / PDF', to: 'A6', x: 1145 }
+        ],
+        links: [
+            { from: 'A1', to: 'A2', type: 'diag' },
+            { from: 'A2', to: 'A3', type: 'diag' },
+            { from: 'A3', to: 'A4', type: 'diag' },
+            { from: 'A4', to: 'A5', type: 'diag' },
+            { from: 'A5', to: 'A6', type: 'diag' }
+        ]
+    },
+
+    'A1': {
+        title: 'Декомпозиция: Сбор исходных данных',
+        nodeLabel: 'A1',
+        stampTitle: 'Сбор исходных данных для расписания',
+        nodes: [
+            { id: 'A11', number: '1', title: 'Импорт РУП\nи справочников', x: 180, y: 190, w: 190, h: 100, next: null },
+            { id: 'A12', number: '2', title: 'Проверка полноты\nи корректности данных', x: 450, y: 320, w: 200, h: 100, next: null },
+            { id: 'A13', number: '3', title: 'Подготовка данных\nдля планирования', x: 730, y: 450, w: 190, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Файлы РУП / Excel', to: 'A11', y: 225 },
+            { text: 'Справочники', to: 'A11', y: 260 }
+        ],
+        controls: [
+            { text: 'Формат шаблона', to: 'A11', x: 275 },
+            { text: 'Регламент проверки', to: 'A12', x: 550 }
+        ],
+        outputs: [
+            { text: 'Валидированные исходные данные', from: 'A13', y: 500 }
+        ],
+        mechanisms: [
+            { text: 'Системный аналитик', to: 'A11', x: 275 },
+            { text: 'ИС «Расписание»', to: 'A12', x: 550 }
+        ],
+        links: [
+            { from: 'A11', to: 'A12', type: 'diag' },
+            { from: 'A12', to: 'A13', type: 'diag' }
+        ]
+    },
+
+    'A2': {
+        title: 'Декомпозиция: Планирование слотов и аудиторий',
+        nodeLabel: 'A2',
+        stampTitle: 'Планирование слотов и аудиторий',
+        nodes: [
+            { id: 'A21', number: '1', title: 'Формирование\nвременных слотов', x: 180, y: 190, w: 190, h: 100, next: null },
+            { id: 'A22', number: '2', title: 'Уточнение\nаудиторного фонда', x: 450, y: 320, w: 200, h: 100, next: null },
+            { id: 'A23', number: '3', title: 'Закрепление\nограничений по аудиториям', x: 730, y: 450, w: 210, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Данные аудиторий', to: 'A21', y: 225 },
+            { text: 'Календарь и пары', to: 'A21', y: 260 }
+        ],
+        controls: [
+            { text: 'Регламент расписания', to: 'A21', x: 275 },
+            { text: 'Ограничения по формам обучения', to: 'A23', x: 835 }
+        ],
+        outputs: [
+            { text: 'Доступные слоты и аудитории', from: 'A23', y: 500 }
+        ],
+        mechanisms: [
+            { text: 'Диспетчер', to: 'A21', x: 275 },
+            { text: 'ИС «Расписание»', to: 'A22', x: 550 }
+        ],
+        links: [
+            { from: 'A21', to: 'A22', type: 'diag' },
+            { from: 'A22', to: 'A23', type: 'diag' }
+        ]
+    },
+
+    'A3': {
+        title: 'Декомпозиция: Распределение нагрузки',
+        nodeLabel: 'A3',
+        stampTitle: 'Распределение учебной нагрузки',
+        nodes: [
+            { id: 'A31', number: '1', title: 'Сопоставление\nдисциплин и групп', x: 180, y: 190, w: 190, h: 100, next: null },
+            { id: 'A32', number: '2', title: 'Назначение\nпреподавателей', x: 450, y: 320, w: 190, h: 100, next: null },
+            { id: 'A33', number: '3', title: 'Проверка норм\nи объёма нагрузки', x: 730, y: 450, w: 190, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Валидированные данные', to: 'A31', y: 225 },
+            { text: 'Нагрузка кафедр', to: 'A31', y: 260 }
+        ],
+        controls: [
+            { text: 'Учебные планы', to: 'A31', x: 275 },
+            { text: 'Нормы нагрузки', to: 'A33', x: 825 }
+        ],
+        outputs: [
+            { text: 'Задачи на составление расписания', from: 'A33', y: 500 }
+        ],
+        mechanisms: [
+            { text: 'Учебный отдел', to: 'A31', x: 275 },
+            { text: 'ИС «Расписание»', to: 'A32', x: 545 }
+        ],
+        links: [
+            { from: 'A31', to: 'A32', type: 'diag' },
+            { from: 'A32', to: 'A33', type: 'diag' }
+        ]
+    },
+
+    'A4': {
+        title: 'Декомпозиция: Генерация и оптимизация',
+        nodeLabel: 'A4',
+        stampTitle: 'Генерация расписания',
+        nodes: [
+            { id: 'A41', number: '1', title: 'Поиск\nобщих лекций', x: 180, y: 190, w: 180, h: 100, next: null },
+            { id: 'A42', number: '2', title: 'Алгоритм\nраскраски графа', x: 420, y: 280, w: 180, h: 100, next: null },
+            { id: 'A43', number: '3', title: 'Проверка\nлимитов', x: 660, y: 370, w: 180, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Задачи на генерацию', to: 'A41', y: 230 }
+        ],
+        controls: [
+            { text: 'График учебного процесса', to: 'A42', x: 510 },
+            { text: 'Нормы нагрузки', to: 'A43', x: 750 }
+        ],
+        outputs: [
+            { text: 'Черновик расписания', from: 'A43', y: 410 }
+        ],
+        mechanisms: [
+            { text: 'OR-Tools / Генератор', to: 'A42', x: 510 }
+        ],
+        links: [
+            { from: 'A41', to: 'A42', type: 'diag' },
+            { from: 'A42', to: 'A43', type: 'diag' }
+        ]
+    },
+
+    'A5': {
+        title: 'Декомпозиция: Согласование и утверждение',
+        nodeLabel: 'A5',
+        stampTitle: 'Согласование и утверждение расписания',
+        nodes: [
+            { id: 'A51', number: '1', title: 'Проверка конфликтов\nи ограничений', x: 180, y: 190, w: 190, h: 100, next: null },
+            { id: 'A52', number: '2', title: 'Ручная корректировка\nверсии', x: 450, y: 320, w: 190, h: 100, next: null },
+            { id: 'A53', number: '3', title: 'Согласование\nи публикация версии', x: 730, y: 450, w: 190, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Черновик расписания', to: 'A51', y: 225 },
+            { text: 'Замечания пользователей', to: 'A52', y: 360 }
+        ],
+        controls: [
+            { text: 'Правила конфликтов', to: 'A51', x: 275 },
+            { text: 'Порядок утверждения', to: 'A53', x: 825 }
+        ],
+        outputs: [
+            { text: 'Утверждённая версия расписания', from: 'A53', y: 500 }
+        ],
+        mechanisms: [
+            { text: 'Диспетчер', to: 'A52', x: 545 },
+            { text: 'ИС «Расписание»', to: 'A51', x: 275 }
+        ],
+        links: [
+            { from: 'A51', to: 'A52', type: 'diag' },
+            { from: 'A52', to: 'A53', type: 'diag' }
+        ]
+    },
+
+    'A6': {
+        title: 'Декомпозиция: Публикация и аналитика',
+        nodeLabel: 'A6',
+        stampTitle: 'Публикация расписания и аналитика',
+        nodes: [
+            { id: 'A61', number: '1', title: 'Публикация\nрасписания', x: 180, y: 190, w: 180, h: 100, next: null },
+            { id: 'A62', number: '2', title: 'Выгрузка PDF\nи API-данных', x: 450, y: 320, w: 180, h: 100, next: null },
+            { id: 'A63', number: '3', title: 'Формирование\nотчётов', x: 730, y: 450, w: 180, h: 100, next: null }
+        ],
+        inputs: [
+            { text: 'Утверждённая версия', to: 'A61', y: 225 },
+            { text: 'Запросы пользователей', to: 'A62', y: 360 }
+        ],
+        controls: [
+            { text: 'Права доступа / RBAC', to: 'A61', x: 270 },
+            { text: 'Формы отчётности', to: 'A63', x: 820 }
+        ],
+        outputs: [
+            { text: 'Публичное расписание, PDF, API, отчёты', from: 'A63', y: 500 }
+        ],
+        mechanisms: [
+            { text: 'Web-интерфейс', to: 'A61', x: 270 },
+            { text: 'Bot API / PDF / БД', to: 'A62', x: 540 }
+        ],
+        links: [
+            { from: 'A61', to: 'A62', type: 'diag' },
+            { from: 'A62', to: 'A63', type: 'diag' }
+        ]
+    }
+};
+
+const W = 1360, H = 780;
+let currentKey = 'A-0';
+const history = [];
+const diagramEl = document.getElementById('diagram');
+const backBtn = document.getElementById('backBtn');
+const breadcrumb = document.getElementById('breadcrumb');
+
+function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function wrapLabel(text, maxWidthPx, fontSize) {
+    const charW = fontSize * 0.58;
+    const maxChars = Math.max(6, Math.floor(maxWidthPx / charW));
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+        const candidate = line ? line + ' ' + word : word;
+        if (candidate.length <= maxChars) {
+            line = candidate;
+        } else {
+            if (line) lines.push(line);
+            if (word.length > maxChars) {
+                let rest = word;
+                while (rest.length > maxChars) {
+                    lines.push(rest.slice(0, maxChars - 1) + '-');
+                    rest = rest.slice(maxChars - 1);
+                }
+                line = rest;
+            } else {
+                line = word;
+            }
+        }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [String(text)];
+}
+
+function wrapNodeTitle(text, maxWidthPx) {
+    const parts = String(text).split('\n');
+    const out = [];
+    for (const part of parts) out.push(...wrapLabel(part, maxWidthPx, 12));
+    return out;
+}
+
+function drawLabelLines(x, anchorY, lines, lineH, above) {
+    const count = lines.length;
+    const startY = above ? (anchorY - (count - 1) * lineH) : anchorY;
+    return lines.map((line, i) => `<text x="${x}" y="${startY + i * lineH}" class="label-sm">${esc(line)}</text>`).join('');
+}
+
+let dragState = null;
+
+function getSvgPoint(evt) {
+    const svg = diagramEl.querySelector('svg');
+    const pt = svg.createSVGPoint();
+    pt.x = evt.clientX;
+    pt.y = evt.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function editText(kind, index, field, nodeId) {
+    const d = diagrams[currentKey];
+    let current = '';
+    if (kind === 'node') {
+        const node = d.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+        current = node.title.replace(/\n/g, '\\n');
+    } else {
+        const item = (d[kind] || [])[index];
+        if (!item) return;
+        current = item[field] || '';
+    }
+    const next = window.prompt('Редактировать текст:', current);
+    if (next === null) return;
+    if (kind === 'node') {
+        const node = d.nodes.find(n => n.id === nodeId);
+        node.title = next.replace(/\\n/g, '\n');
+    } else {
+        const item = (d[kind] || [])[index];
+        item[field] = next;
+    }
+    renderDiagram(currentKey);
+}
+
+function renderDiagram(key) {
+    const d = diagrams[key];
+    if (!d) return;
+    currentKey = key;
+    backBtn.style.display = history.length === 0 ? 'none' : 'inline-block';
+    breadcrumb.textContent = key + ': ' + d.title;
+
+    let svg = `<svg class="idef-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IDEF0 ${esc(key)}">`;
+
+    svg += `<rect x="10" y="10" width="${W-20}" height="${H-20}" fill="#fff" stroke="#000" stroke-width="2"/>`;
+    svg += `<rect x="10" y="10" width="${W-20}" height="24" fill="#fff" stroke="#000" stroke-width="1"/>`;
+    svg += `<text x="20" y="27" class="stamp-text">USED AT: БАГСУ | AUTHOR: Команда проекта | DATE: 2026 | CONTEXT: ${esc(key === 'A-0' ? 'TOP' : key)}</text>`;
+
+    const stampY = H - 70;
+    svg += `<rect x="10" y="${stampY}" width="${W-20}" height="60" fill="#fff" stroke="#000" stroke-width="2"/>`;
+    svg += `<line x1="170" y1="${stampY}" x2="170" y2="${H-10}" stroke="#000" stroke-width="1.5"/>`;
+    svg += `<line x1="${W-260}" y1="${stampY}" x2="${W-260}" y2="${H-10}" stroke="#000" stroke-width="1.5"/>`;
+    svg += `<text x="20" y="${stampY+18}" class="stamp-text">NODE:</text>`;
+    svg += `<text x="20" y="${stampY+42}" class="stamp-title">${esc(d.nodeLabel)}</text>`;
+    svg += `<text x="180" y="${stampY+18}" class="stamp-text">TITLE:</text>`;
+    svg += `<text x="180" y="${stampY+42}" class="stamp-title">${esc(d.stampTitle)}</text>`;
+    svg += `<text x="${W-250}" y="${stampY+18}" class="stamp-text">NUMBER:</text>`;
+    svg += `<text x="${W-250}" y="${stampY+42}" class="stamp-title">${esc(key)}</text>`;
+
+    d.nodes.forEach(n => {
+        svg += `<rect class="node-shadow" x="${n.x+6}" y="${n.y+6}" width="${n.w}" height="${n.h}"/>`;
+        const cls = n.next ? 'node-box clickable' : 'node-box';
+        svg += `<rect class="${cls}" data-next="${n.next || ''}" data-node-id="${n.id}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="0"/>`;
+        const lines = wrapNodeTitle(n.title, n.w - 24);
+        const cx = n.x + n.w / 2;
+        const lineH = 16;
+        const totalH = (lines.length - 1) * lineH;
+        const sy = n.y + n.h / 2 - totalH / 2 + 5;
+        lines.forEach((line, i) => {
+            svg += `<text x="${cx}" y="${sy + i * lineH}" text-anchor="middle" class="label editable-text" data-edit-kind="node" data-node-id="${n.id}">${esc(line)}</text>`;
+        });
+        if (n.number) {
+            svg += `<text x="${n.x + n.w - 10}" y="${n.y + n.h - 8}" text-anchor="end" class="node-number editable-text" data-edit-kind="node-number" data-node-id="${n.id}">${esc(n.number)}</text>`;
+        }
+    });
+
+    svg += `<defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 Z" class="arrow-head"/>
+        </marker>
+    </defs>`;
+
+    (d.links || []).forEach(l => {
+        const from = d.nodes.find(n => n.id === l.from);
+        const to = d.nodes.find(n => n.id === l.to);
+        if (!from || !to) return;
+        const x1 = from.x + from.w;
+        const y1 = from.y + from.h - 18;
+        const x2 = to.x;
+        const y2 = to.y + 28;
+        const midX = (x1 + x2) / 2;
+        const path = `M${x1},${y1} L${midX},${y1} L${midX},${y2} L${x2},${y2}`;
+        svg += `<path class="arrow" d="${path}" marker-end="url(#arrow)"/>`;
+    });
+
+    (d.inputs || []).forEach((inp, idx) => {
+        const node = d.nodes.find(n => n.id === inp.to);
+        if (!node) return;
+        const y2 = inp.y || (node.y + node.h / 2);
+        const path = `M30,${y2} L${node.x},${y2}`;
+        svg += `<path class="arrow" data-arrow-kind="inputs" data-arrow-index="${idx}" d="${path}" marker-end="url(#arrow)"/>`;
+        svg += `<path class="arrow-hit" data-drag-kind="inputs" data-drag-index="${idx}" d="${path}"/>`;
+        const maxW = Math.max(60, node.x - 45);
+        const lines = wrapLabel(inp.text, maxW, 10);
+        const prev = (d.inputs || [])[idx - 1];
+        let anchorY = y2 - 6;
+        if (prev) {
+            const prevNode = d.nodes.find(n => n.id === prev.to);
+            const prevMaxW = Math.max(60, (prevNode ? prevNode.x : node.x) - 45);
+            const prevLines = wrapLabel(prev.text, prevMaxW, 10);
+            const prevTop = (prev.y || y2) - 6 - (prevLines.length - 1) * 12;
+            const minTop = prevTop + prevLines.length * 12 + 4;
+            const neededTop = anchorY - (lines.length - 1) * 12;
+            if (neededTop < minTop) anchorY = minTop + (lines.length - 1) * 12;
+        }
+        const top = anchorY - (lines.length - 1) * 12;
+        if (top < 48) anchorY += (48 - top);
+        svg += drawLabelLines(35, anchorY, lines, 12, true).replaceAll('<text ', `<text data-edit-kind="inputs" data-edit-index="${idx}" data-edit-field="text" class="label-sm editable-text" `).replaceAll('class="label-sm editable-text" class="label-sm editable-text"', 'class="label-sm editable-text"');
+    });
+
+    (d.controls || []).forEach((ctrl, idx) => {
+        const node = d.nodes.find(n => n.id === ctrl.to);
+        if (!node) return;
+        const x = ctrl.x || (node.x + node.w / 2);
+        const path = `M${x},42 L${x},${node.y}`;
+        svg += `<path class="arrow" data-arrow-kind="controls" data-arrow-index="${idx}" d="${path}" marker-end="url(#arrow)"/>`;
+        svg += `<path class="arrow-hit" data-drag-kind="controls" data-drag-index="${idx}" d="${path}"/>`;
+        const nextCtrl = (d.controls || [])[idx + 1];
+        const maxRight = nextCtrl ? (nextCtrl.x - 12) : (W - 40);
+        const maxW = Math.max(60, maxRight - (x + 6));
+        const lines = wrapLabel(ctrl.text, maxW, 10);
+        const baseY = 56;
+        lines.forEach((line, i) => {
+            svg += `<text x="${x + 5}" y="${baseY + i * 12}" data-edit-kind="controls" data-edit-index="${idx}" data-edit-field="text" class="label-sm editable-text">${esc(line)}</text>`;
+        });
+    });
+
+    (d.outputs || []).forEach((out, idx) => {
+        const node = d.nodes.find(n => n.id === out.from);
+        if (!node) return;
+        const y = out.y || (node.y + node.h / 2);
+        const path = `M${node.x + node.w},${y} L${W - 30},${y}`;
+        svg += `<path class="arrow" data-arrow-kind="outputs" data-arrow-index="${idx}" d="${path}" marker-end="url(#arrow)"/>`;
+        svg += `<path class="arrow-hit" data-drag-kind="outputs" data-drag-index="${idx}" d="${path}"/>`;
+        const maxW = Math.max(60, W - 40 - (node.x + node.w + 10));
+        const lines = wrapLabel(out.text, maxW, 10);
+        const prev = (d.outputs || [])[idx - 1];
+        let anchorY = y - 6;
+        if (prev) {
+            const prevNode = d.nodes.find(n => n.id === prev.from);
+            const prevMaxW = Math.max(60, W - 40 - ((prevNode ? prevNode.x + prevNode.w : node.x + node.w) + 10));
+            const prevLines = wrapLabel(prev.text, prevMaxW, 10);
+            const prevTop = (prev.y || y) - 6 - (prevLines.length - 1) * 12;
+            const minTop = prevTop + prevLines.length * 12 + 4;
+            const neededTop = anchorY - (lines.length - 1) * 12;
+            if (neededTop < minTop) anchorY = minTop + (lines.length - 1) * 12;
+        }
+        const top = anchorY - (lines.length - 1) * 12;
+        if (top < 48) anchorY += (48 - top);
+        svg += drawLabelLines(node.x + node.w + 10, anchorY, lines, 12, true).replaceAll('<text ', `<text data-edit-kind="outputs" data-edit-index="${idx}" data-edit-field="text" class="label-sm editable-text" `).replaceAll('class="label-sm editable-text" class="label-sm editable-text"', 'class="label-sm editable-text"');
+    });
+
+    (d.mechanisms || []).forEach((mech, idx) => {
+        const node = d.nodes.find(n => n.id === mech.to);
+        if (!node) return;
+        const x = mech.x || (node.x + node.w / 2);
+        const path = `M${x},${H - 80} L${x},${node.y + node.h}`;
+        svg += `<path class="arrow" data-arrow-kind="mechanisms" data-arrow-index="${idx}" d="${path}" marker-end="url(#arrow)"/>`;
+        svg += `<path class="arrow-hit" data-drag-kind="mechanisms" data-drag-index="${idx}" d="${path}"/>`;
+        const nextMech = (d.mechanisms || [])[idx + 1];
+        const maxRight = nextMech ? (nextMech.x - 12) : (W - 40);
+        const maxW = Math.max(60, maxRight - (x + 6));
+        const lines = wrapLabel(mech.text, maxW, 10);
+        const baseBottom = H - 86;
+        const startY = baseBottom - (lines.length - 1) * 12;
+        lines.forEach((line, i) => {
+            svg += `<text x="${x + 5}" y="${startY + i * 12}" data-edit-kind="mechanisms" data-edit-index="${idx}" data-edit-field="text" class="label-sm editable-text">${esc(line)}</text>`;
+        });
+    });
+
+    svg += `</svg>`;
+    diagramEl.innerHTML = svg;
+}
+
+diagramEl.addEventListener('click', (e) => {
+    const edit = e.target.closest('[data-edit-kind]');
+    if (edit) {
+        const kind = edit.getAttribute('data-edit-kind');
+        if (kind === 'node') {
+            editText('node', null, null, edit.getAttribute('data-node-id'));
+            return;
+        }
+        if (kind === 'node-number') {
+            const d = diagrams[currentKey];
+            const node = d.nodes.find(n => n.id === edit.getAttribute('data-node-id'));
+            if (!node) return;
+            const next = window.prompt('Редактировать номер:', node.number || '');
+            if (next === null) return;
+            node.number = next;
+            renderDiagram(currentKey);
+            return;
+        }
+        const idx = Number(edit.getAttribute('data-edit-index'));
+        const field = edit.getAttribute('data-edit-field');
+        editText(kind, idx, field, null);
+        return;
+    }
+
+    const box = e.target.closest('.node-box.clickable');
+    if (!box) return;
+    const next = box.getAttribute('data-next');
+    if (next && diagrams[next]) {
+        history.push(currentKey);
+        renderDiagram(next);
+    }
+});
+
+diagramEl.addEventListener('pointerdown', (e) => {
+    const hit = e.target.closest('.arrow-hit');
+    if (!hit) return;
+    const kind = hit.getAttribute('data-drag-kind');
+    const index = Number(hit.getAttribute('data-drag-index'));
+    const point = getSvgPoint(e);
+    const d = diagrams[currentKey];
+    const item = d[kind][index];
+    dragState = {
+        kind,
+        index,
+        startX: point.x,
+        startY: point.y,
+        origX: item.x,
+        origY: item.y,
+    };
+    hit.setPointerCapture(e.pointerId);
+    e.preventDefault();
+});
+
+diagramEl.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    const point = getSvgPoint(e);
+    const d = diagrams[currentKey];
+    const item = d[dragState.kind][dragState.index];
+    let newPath = '';
+    if (dragState.kind === 'inputs') {
+        item.y = Math.max(60, Math.min(H - 100, dragState.origY + (point.y - dragState.startY)));
+        const node = d.nodes.find(n => n.id === item.to);
+        if (node) newPath = `M30,${item.y} L${node.x},${item.y}`;
+    } else if (dragState.kind === 'outputs') {
+        item.y = Math.max(60, Math.min(H - 100, dragState.origY + (point.y - dragState.startY)));
+        const node = d.nodes.find(n => n.id === item.from);
+        if (node) newPath = `M${node.x + node.w},${item.y} L${W - 30},${item.y}`;
+    } else if (dragState.kind === 'controls') {
+        item.x = Math.max(60, Math.min(W - 60, dragState.origX + (point.x - dragState.startX)));
+        const node = d.nodes.find(n => n.id === item.to);
+        if (node) newPath = `M${item.x},42 L${item.x},${node.y}`;
+    } else if (dragState.kind === 'mechanisms') {
+        item.x = Math.max(60, Math.min(W - 60, dragState.origX + (point.x - dragState.startX)));
+        const node = d.nodes.find(n => n.id === item.to);
+        if (node) newPath = `M${item.x},${H - 80} L${item.x},${node.y + node.h}`;
+    }
+    dragState.moved = true;
+    const visible = diagramEl.querySelector(`path.arrow[data-arrow-kind="${dragState.kind}"][data-arrow-index="${dragState.index}"]`);
+    const hit = diagramEl.querySelector(`path.arrow-hit[data-drag-kind="${dragState.kind}"][data-drag-index="${dragState.index}"]`);
+    if (visible && newPath) visible.setAttribute('d', newPath);
+    if (hit && newPath) hit.setAttribute('d', newPath);
+});
+
+diagramEl.addEventListener('pointerup', () => {
+    if (dragState && dragState.moved) {
+        const moved = dragState;
+        dragState = null;
+        renderDiagram(currentKey);
+        return;
+    }
+    dragState = null;
+});
+diagramEl.addEventListener('pointerleave', () => { dragState = null; });
+
+backBtn.addEventListener('click', () => {
+    const prev = history.pop();
+    if (prev) renderDiagram(prev);
+});
+
+renderDiagram('A-0');
+</script>
+</body>
+</html>
